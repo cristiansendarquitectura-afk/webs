@@ -164,7 +164,7 @@ input[type=date],input[type=time]{font:inherit;font-size:16px;color:var(--ink);b
   </section>
 
   <!-- TECHO -->
-  <section class="s" id="s-techo"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin-bottom:4px">Cerchas y techumbre</h2><button class="b" data-dl="techo">⬇️ Descargar o imprimir</button></div><div id="techo-out"></div></div></section>
+  <section class="s" id="s-techo"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin-bottom:4px">Cerchas y techumbre</h2><button class="b" data-dl="techo">⬇️ Descargar o imprimir</button></div><div id="techo-out"></div></div><div class="card"><h2 style="margin-bottom:4px">Revisión estructural de pies derechos (NCh427/2)</h2><div id="revision-out"></div></div><div class="card"><h2 style="margin-bottom:4px">Paneles solares (estimación)</h2><div id="solar-out"></div></div></section>
 
   <!-- TABIQUES NO UNIFORMES -->
   <section class="s" id="s-nounif"><div class="card">
@@ -591,7 +591,7 @@ function largoPerfil(k,p){ return ({'C 90':p.lC90,'U 92':p.lU92,'C 60':p.lC60,'U
 
 /* ---------- motor ---------- */
 /* MOTOR-INICIO */
-const MATS={terciado:'Terciado ranurado',internit:'Internit',volcanita:'Volcanita'};
+const MATS={terciado:'Terciado ranurado',internit:'Internit',volcanita:'Volcanita',ninguno:'Sin forro'};
 function matOf(m,p){ return m==='ninguno'?{w:p.vol,h:p.volH,none:true}:m==='terciado'?{w:p.osb,h:p.osbH}:{w:p.vol,h:p.volH}; }
 // ALTURA VARIABLE (Cristian, 17-oct-2026, casa Casa 82 m² (L)): con techos de una o varias aguas cada muro tiene su alto.
 // w.alt = [[x, alto], …] a lo largo del muro (cm); entre puntos va en recta; dos puntos en el mismo x = un salto (quiebre).
@@ -1073,6 +1073,8 @@ function calcular(state){
     res.osbTotal=ent+juntarFranjas(fr,p.osbH); res.osbFranjas=fr.length; }
   // v0.20 (revisor): un vaciado que queda a menos de 0,3 m³ del siguiente camión es arriesgado (si falta, hay que pedir otro camión)
   if(res.base&&res.base.vaciados) res.base.vaciados.forEach(v=>{ const cap=v.camiones*res.base.cam; if(cap-v.m3<0.3) res.warn.push(['warn',`Hormigón · ${v.nom}: ${v.m3.toFixed(2).replace('.',',')} m³ queda a menos de 0,3 m³ de llenar ${v.camiones>1?'los camiones':'el camión'} (${cap} m³): si la zanja sale más ancha, falta hormigón.`]); });
+  res.revision=revisionEstructural(state,res); if(res.revision&&res.revision.warn) res.warn.push(...res.revision.warn);
+  res.solar=solarCalc(state,res); if(res.solar&&res.solar.warn) res.warn.push(...res.solar.warn);
   return res;
 }
 
@@ -1288,12 +1290,12 @@ function basePollos(state,dir){
   else if(dir==='corto'){ const n=Math.max(1,Math.ceil(L/(sA))-1); for(let i=1;i<=n;i++) filas.push({y:L*i/(n+1),sep:i<=n/2?sA:sF,nom:'Fila intermedia '+i}); }
   filas.push({y:L,sep:sF,nom:'Frente (perímetro)'});
   const esMitad=f=>/Mitad|intermedia/.test(f.nom);
-  filas.forEach(f=>{ f.perfil=esMitad(f)?C50:C100; });
+  filas.forEach(f=>{ f.perfil=(esMitad(f)&&!b.todo100)?C50:C100; });   // 23-nov Cristian: «todo 100×100» opcional
   // ---- líneas de lado a lado, medidas desde la izquierda ----
   const vanoMax=b.vanoMax||500, nCruz=Math.max(0,Math.ceil(largo/vanoMax-1e-9)-1), vanoCruz=largo/(nCruz+1);
   const cruces=[...Array(nCruz)].map((_,i)=>Math.round(vanoCruz*(i+1)));
   let lineasT=[{x:0,perfil:C100,nom:'Costado izquierdo'},...cruces.map((x,i)=>({x,perfil:C100,nom:'Transversal'+(nCruz>1?' '+(i+1):'')})),{x:largo,perfil:C100,nom:'Costado derecho'}];
-  if(dir==='largo'){ const m=[]; for(let i=0;i<lineasT.length-1;i++) m.push({x:Math.round((lineasT[i].x+lineasT[i+1].x)/2),perfil:C50,nom:'Mitad (lado a lado)'}); lineasT=[...lineasT,...m].sort((a,c)=>a.x-c.x); }
+  if(dir==='largo'){ const m=[]; for(let i=0;i<lineasT.length-1;i++) m.push({x:Math.round((lineasT[i].x+lineasT[i+1].x)/2),perfil:b.todo100?C100:C50,nom:'Mitad (lado a lado)'}); lineasT=[...lineasT,...m].sort((a,c)=>a.x-c.x); }
   lineasT.forEach(t=>t.pollos=dir==='largo');
   // ---- cargas para dimensionar: piso 25 + fierros 10 + uso 200 kg/m²; muros 41 kg/m; techo 20 + 100 kg/m² ----
   const hA=b.altoAtras??30, hF=b.altoFrente??150, ent=b.enterrado??50;
@@ -1348,12 +1350,13 @@ function basePollos(state,dir){
   // ---- pintura y hormigón ----
   const mt=k=>(G[k]||[]).filter(x=>x.w==='Base').reduce((a,x)=>a+x.len,0)/100;
   const m2pint=mt(C100)*0.4+mt(C50)*0.2, litros=Math.ceil(m2pint*2/10);
-  const sacos=Math.ceil(m3*12);
+  const sacos=b.sacoPorPollo?nPollos:Math.ceil(m3*12);   // 23-nov Cristian: 1 saco de 25 kg por agujero (opcional)
+  const m3S=b.sacoPorPollo?sacos/12:m3;
   // ---- costo para comparar (perfiles por barras reales del despiece + pollos + cemento) ----
   const det={}; let costo=0;
   Object.entries(G).forEach(([k,arr])=>{ const B=largoPerfil(k,p), n=cortar(arr.map(x=>({len:x.len,lab:x.lab})),p,B).bars.length; det[k]=n; costo+=n*precioDe(state,`perfil|${k}|${B}`); });
   det.pollos=nPollos; costo+=nPollos*precioDe(state,'pollo|unidad')+sacos*precioDe(state,'cemento|25');
-  return {G, dir, costo:Math.round(costo), det, entP, cruces, lineasT, vanoCruz, vanoMax, filas, nPollos, m3, sacos, arena:Math.ceil(m3*0.5*10)/10, ripio:Math.ceil(m3*0.8*10)/10,
+  return {G, dir, costo:Math.round(costo), det, entP, cruces, lineasT, vanoCruz, vanoMax, filas, nPollos, m3, sacos, arena:Math.ceil(m3S*0.5*10)/10, ripio:Math.ceil(m3S*0.8*10)/10, sacoPorPollo:!!b.sacoPorPollo,
     diagonales:diag.length, perfilDiag:PD, humedo, pintura:litros, m2pint, suelo, prof, ent, hA, hF, columnaFrente:!!b.columnaFrente, L, largo,
     lineas:[...filas.map(f=>f.nom), ...conPollos.map(t=>t.nom+' '+fm(t.x))]};
 }
@@ -1467,6 +1470,688 @@ function sugerencias(state){
   return out;
 }
 
+// REVISIÓN ESTRUCTURAL DE PIES DERECHOS (20-nov-2026) — NCh427/2:2019 C5.2.1 + viento NCh432.Of71, con el motor del Taller.
+// Cada pie derecho carga el ancho entre la mitad de sus vecinos (si hay un vano al lado, carga medio vano: el dintel le pasa
+// el techo y el viento). Pies derechos juntos (uniones, encuentros) se suman. Muro que recibe cerchas: el que corre a lo largo
+// del techo (largo parecido a «largo» y no a «luz»); carga (D + S)·(luz/2 + alero). Tabique interior: carga solo si el techo
+// tiene apoyo intermedio y el tabique es de C 90 a lo largo de la casa (ancho tributario luz/2). Muros perimetrales con
+// planchas en las 2 caras (OSB afuera, volcanita adentro) → eje débil sujeto. No revisa: dinteles, unión a la solera, anclajes.
+const ESTR_DEF={on:true,D:0.30,S:0.50,expo:'abierto',cerro:false,esp:0.85};
+function revisionEstructural(state,res){
+  if(typeof TALLER==='undefined') return null;
+  const E=Object.assign({},ESTR_DEF,state.estr||{}); if(!E.on) return {on:false,E};
+  const T=state.techo&&state.techo.on?state.techo:null, luz=T?T.luz:0, largo=T?T.largo:0, alero=T?(T.alero||0):0, altoT=T?(T.alto||0):0;
+  const perfil=e=>{ const n=(e>=1?'90CA10':'90CA085'); return TALLER.MC.find(q=>q.nombre===n); };
+  const perfil60=TALLER.MC.find(q=>q.nombre==='60CA085');
+  const filas=[], warn=[], dint=[];
+  const revisar=(r,interior)=>{
+    const H=r.AH.max, bearing=T&&!interior&&Math.abs(r.L-largo)<Math.abs(r.L-luz);
+    const apoyoInt=T&&interior&&T.apoyo>0&&(r.prof&&r.prof.C==='C 90')&&Math.abs(r.L-largo)<0.25*largo;
+    if(interior&&!apoyoInt) return;   // tabique interior que no recibe techo: sin viento ni carga, no se revisa
+    const pf=interior&&r.prof&&r.prof.C==='C 60'?perfil60:perfil(E.esp);
+    // posiciones únicas de pies derechos (los que están a ≤ 1 cm se juntan y se cuentan)
+    const xs=r.st.map(q=>q.x).sort((a,b)=>a-b), g=[]; xs.forEach(x=>{ const u=g[g.length-1]; if(u&&x-u.x<=1) u.n++; else g.push({x,n:1}); });
+    if(g.length<2) return;
+    const anchoT=bearing?(luz/2+alero)/100:apoyoInt?luz/200:0;               // m de techo que llegan al muro
+    const pW=interior?0:TALLER.vientoOf71({h:(H+altoT)/100,expo:E.expo,expuesto:E.cerro}).muroBarlovento;
+    let peor=null;
+    g.forEach((q,i)=>{ const izq=i>0?q.x-g[i-1].x:0, der=i<g.length-1?g[i+1].x-q.x:0, trib=(izq+der)/2/100/q.n;   // m por pie derecho
+      if(trib<=0) return;
+      const rv=TALLER.montanteViento({perfil:pf,L:H/100,s:trib,PD:E.D*anchoT*trib,PS:E.S*anchoT*trib,pW,arr:'planchas'});
+      if(!peor||rv.peor.I>peor.I) peor={x:q.x,n:q.n,trib,I:rv.peor.I,combo:rv.peor.nombre,P:rv.peor.P,M:rv.peor.M,flecha:rv.flecha}; });
+    if(!peor) return;
+    const nombre=(r.letra?r.letra+' · ':'')+r.w.name;
+    // DINTELES (20-nov): viga simplemente apoyada de luz = ancho del vano, carga (D+S)·ancho de techo. Hasta p.dintelCajon un C
+    // (alma vertical; los puntales cada p.puntal sujetan el ala de arriba → Lb = puntal), sobre eso cajón = 2 C (cerrado: sin
+    // volcamiento; las 2 U no se cuentan). Flecha L/360 con D+S. No revisa el viento lateral sobre el dintel.
+    if(anchoT>0) r.vanos.forEach(v=>{ const cajon=v.w>(state.p.dintelCajon||120), L=v.w/100, wq=(E.D+E.S)*anchoT;   // m, kN/m
+      const vg=TALLER.vigaUsada(pf,{Lb:cajon?null:(state.p.puntal||30)*10}), n=cajon?2:1;
+      const M=wq*L*L/8, V=wq*L/2, Ma=n*vg.MaUsado, Va=n*vg.VaUsado;
+      const fl=5*wq*Math.pow(L*1000,4)/(384*203000*n*vg.Ix*1e4), flAdm=L*1000/360;
+      const I=Math.max(M/Ma,V/Va,fl/flAdm), manda=I===fl/flAdm?'flecha':I===M/Ma?'flexión':'corte';
+      dint.push({muro:nombre,x:v.x,w:v.w,tipo:cajon?'cajón 2 C':'1 C',perfil:pf.nombre,wq,M,Ma,fl,flAdm,I,manda});
+      if(I>1) warn.push(['bad',`${nombre}: el dintel del vano de ${fm(v.w)} (${fm(v.x)}) trabaja al ${Math.round(I*100)} % (${manda}). Usa dintel reticulado de toda la altura disponible, perfil más alto o tubular.`]); });
+    filas.push({nombre,interior,H,perfil:pf.nombre,carga:bearing||apoyoInt,anchoT,pW,...peor});
+    if(peor.I>1) warn.push(['bad',`${nombre}: el pie derecho de ${fm(peor.x)} trabaja al ${Math.round(peor.I*100)} % (carga + viento, NCh427/2). Junta pies derechos, acorta el vano o usa un perfil más alto.`]);
+    else if(peor.I>0.9) warn.push(['warn',`${nombre}: el pie derecho de ${fm(peor.x)} trabaja al ${Math.round(peor.I*100)} %: justo.`]);
+  };
+  res.walls.forEach(r=>revisar(r,false)); res.ints.forEach(r=>revisar(r,true));
+  return {on:true,E,filas,dint,warn,qOf71:T?TALLER.vientoOf71({h:(state.p.H+altoT)/100,expo:E.expo,expuesto:E.cerro}).q:null};
+}
+/* TALLER-INI (generado por armar_revision.py desde CALCULO_ESTRUCTURAL/app/motor.js; NO editar a mano) */
+const TALLER=(function(){
+// Motor de cálculo · Taller de Estructuras (Cristian + Kepler, 5-nov-2026)
+// Unidades internas: kN, m. E en MPa (N/mm²), I en cm⁴, S en cm³.
+// Todo es pura estática / resistencia de materiales; no contiene valores de norma.
+
+// ---------- VIGA SIMPLEMENTE APOYADA ----------
+// q: carga uniforme (kN/m) en todo el largo; P: carga puntual (kN) a distancia a (m) del apoyo izquierdo.
+function viga({L, q = 0, P = 0, a = 0, E = 200000, I = 0, S = 0}) {
+  const RB = (q * L * L / 2 + P * a) / L;            // ΣM en A = 0
+  const RA = q * L + P - RB;                         // ΣFy = 0
+  const N = 400, xs = [], V = [], M = [];
+  for (let i = 0; i <= N; i++) {
+    const x = L * i / N; xs.push(x);
+    const pasoP = x > a ? P : 0;
+    V.push(RA - q * x - pasoP);
+    M.push(RA * x - q * x * x / 2 - (x > a ? P * (x - a) : 0));
+  }
+  let iM = 0; M.forEach((m, i) => { if (Math.abs(m) > Math.abs(M[iM])) iM = i; });
+  const r = {RA, RB, xs, V, M, Mmax: M[iM], xMmax: xs[iM], Vmax: Math.max(Math.abs(RA), Math.abs(RB))};
+  if (I > 0) {                                       // flecha: integrar M/EI dos veces, y(0)=y(L)=0
+    const EI = E * 1e3 * I * 1e-8;                   // kN·m²
+    const dx = L / N, th = [0], y = [0];
+    for (let i = 1; i <= N; i++) th.push(th[i - 1] + (M[i - 1] + M[i]) / 2 / EI * dx);
+    for (let i = 1; i <= N; i++) y.push(y[i - 1] + (th[i - 1] + th[i]) / 2 * dx);
+    const c = y[N] / L; const f = y.map((v, i) => v - c * xs[i]);   // corrige la recta para que y(L)=0
+    let iF = 0; f.forEach((v, i) => { if (Math.abs(v) > Math.abs(f[iF])) iF = i; });
+    r.y = f; r.flecha = Math.abs(f[iF]); r.xFlecha = xs[iF]; r.EI = EI;
+  }
+  if (S > 0) r.sigma = Math.abs(r.Mmax) / (S * 1e-6) / 1e3;   // MPa  (kN·m / m³ = kPa → /1000 = MPa)
+  return r;
+}
+
+// ---------- CERCHA PLANA (método de rigidez, equivale al equilibrio de nudos) ----------
+// tipo: 'pratt' | 'howe' | 'warren'; L luz (m), h altura al centro (m), n paneles (par), forma 'dos-aguas' | 'paralela'.
+function geometriaCercha({L, h, n, tipo = 'howe', forma = 'dos-aguas', h0 = 0}) {
+  const nodos = [], barras = [], abajo = [], arriba = [];
+  for (let i = 0; i <= n; i++) { abajo.push(nodos.length); nodos.push([L * i / n, 0]); }
+  const alto = x => forma === 'paralela' ? h : h0 + (h - h0) * (1 - Math.abs(x - L / 2) / (L / 2));
+  for (let i = 0; i <= n; i++) {
+    const x = L * i / n, z = alto(x);
+    if (z < 1e-9) { arriba.push(abajo[i]); continue; }   // en los apoyos el cordón superior llega al inferior
+    arriba.push(nodos.length); nodos.push([x, z]);
+  }
+  // Con h0 = 0 la diagonal del panel extremo cae sobre un cordón: dos barras iguales se repartían la fuerza. Se deja la primera.
+  const unidas = new Set();
+  const B = (i, j, g) => {
+    const k = Math.min(i, j) + '-' + Math.max(i, j);
+    if (i !== j && !unidas.has(k)) { unidas.add(k); barras.push({i, j, g}); }
+  };
+  for (let i = 0; i < n; i++) { B(abajo[i], abajo[i + 1], 'cordón inferior'); B(arriba[i], arriba[i + 1], 'cordón superior'); }
+  for (let i = 0; i <= n; i++) if (arriba[i] !== abajo[i]) B(abajo[i], arriba[i], 'montante');
+  for (let i = 0; i < n; i++) {
+    const izq = i < n / 2;
+    let d;
+    if (tipo === 'warren') d = i % 2 === 0 ? [abajo[i], arriba[i + 1]] : [arriba[i], abajo[i + 1]];
+    else if (tipo === 'pratt') d = izq ? [arriba[i], abajo[i + 1]] : [abajo[i], arriba[i + 1]];   // diagonales bajan hacia el centro
+    else d = izq ? [abajo[i], arriba[i + 1]] : [arriba[i], abajo[i + 1]];                        // howe: suben hacia el centro
+    B(d[0], d[1], 'diagonal');
+  }
+  return {nodos, barras, abajo, arriba};
+}
+
+function resolverCercha(g, cargas /* [{nodo, Fx, Fy}] kN, Fy negativa hacia abajo */, apoyos /* {fijo, movil} */) {
+  const nn = g.nodos.length, dof = 2 * nn, K = Array.from({length: dof}, () => new Float64Array(dof)), F = new Float64Array(dof);
+  const EA = 1e5;   // en una cercha isostática las fuerzas no dependen de EA
+  g.barras.forEach(b => {
+    const [x1, y1] = g.nodos[b.i], [x2, y2] = g.nodos[b.j], Lb = Math.hypot(x2 - x1, y2 - y1), c = (x2 - x1) / Lb, s = (y2 - y1) / Lb;
+    b.L = Lb; b.c = c; b.s = s;
+    const k = EA / Lb, m = [[c * c, c * s], [c * s, s * s]], id = [2 * b.i, 2 * b.i + 1, 2 * b.j, 2 * b.j + 1];
+    for (let p = 0; p < 4; p++) for (let q = 0; q < 4; q++) K[id[p]][id[q]] += k * m[p % 2][q % 2] * ((p < 2) === (q < 2) ? 1 : -1);
+  });
+  cargas.forEach(c => { F[2 * c.nodo] += c.Fx || 0; F[2 * c.nodo + 1] += c.Fy || 0; });
+  const fijos = new Set([2 * apoyos.fijo, 2 * apoyos.fijo + 1, 2 * apoyos.movil + 1]);
+  const libres = [...Array(dof).keys()].filter(d => !fijos.has(d));
+  const A = libres.map(r => libres.map(c => K[r][c])), bb = libres.map(r => F[r]);
+  const u = gauss(A, bb); if (!u) return null;   // mecanismo: la cercha no es estable
+  const U = new Float64Array(dof); libres.forEach((d, i) => U[d] = u[i]);
+  g.barras.forEach(b => { const du = (U[2 * b.j] - U[2 * b.i]) * b.c + (U[2 * b.j + 1] - U[2 * b.i + 1]) * b.s; b.N = EA / b.L * du; });   // + tracción, − compresión
+  const R = {};
+  for (const d of fijos) { let s = -F[d]; for (let c = 0; c < dof; c++) s += K[d][c] * U[c]; R[d] = s; }
+  return {barras: g.barras, RAx: R[2 * apoyos.fijo], RAy: R[2 * apoyos.fijo + 1], RBy: R[2 * apoyos.movil + 1]};
+}
+
+function gauss(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let k = 0; k < n; k++) {
+    let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+    if (Math.abs(M[p][k]) < 1e-9) return null;
+    [M[k], M[p]] = [M[p], M[k]];
+    for (let i = k + 1; i < n; i++) { const f = M[i][k] / M[k][k]; for (let j = k; j <= n; j++) M[i][j] -= f * M[k][j]; }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+  return x;
+}
+
+
+// ---------- CARGAS DE TECHO (Punta Arenas) ----------
+// Cada valor trae su grado de certeza; ver estudio/01_normas_cargas_chile.md. Todo en kPa (kN/m²).
+const KGF_M2_A_KPA = 9.80665 / 1000;
+// Presión básica NCh432.Of71 (la OBLIGATORIA hoy en el portal MINVU), Tabla 1, leída 19-nov. kg/m² → kPa. Se interpola.
+const OF71 = {ciudad: [[0, 55], [15, 75], [20, 85], [30, 95], [40, 103], [50, 108], [75, 121], [100, 131], [150, 149], [200, 162], [300, 186]],
+  abierto: [[0, 70], [4, 70], [7, 95], [10, 106], [15, 118], [20, 126], [30, 137], [40, 145], [50, 151], [75, 163], [100, 170], [150, 182], [200, 191], [300, 209]]};
+function qBasicaOf71(h, expo = 'abierto') { const t = OF71[expo]; if (h <= t[0][0]) return t[0][1] * KGF_M2_A_KPA;
+  for (let i = 1; i < t.length; i++) if (h <= t[i][0]) { const [x0, y0] = t[i - 1], [x1, y1] = t[i]; return (y0 + (y1 - y0) * (h - x0) / (x1 - x0)) * KGF_M2_A_KPA; }
+  return t[t.length - 1][1] * KGF_M2_A_KPA; }
+function cargasTecho({D = 0.30, AT = 9.6, F = 10, latBanda = '48-55', alt = 0, alfa = null,
+                      Ce = 1.0, Ct = 1.0, Is = 1.0, lisa = false, aguas = 1, Wcum = 4,
+                      V = 44, Kz = 0.85, Kzt = 1, Ke = 1, Kd = 0.85, G = 0.85, Cp = -0.9, GCpi = 0.18, R = 0, E = 0}) {
+  // Sobrecarga de techo NCh1537:2009 — LEÍDA 19-nov en normastecnicas.minvu.cl: Tabla 4 «techos con acceso sólo para
+  // mantención» Lo = 1 kPa; 8.2: Lr = Lo si R1R2 ≥ 0,84 · Lo·R1·R2 si 0,3 < R1R2 < 0,84 · 0,3·Lo si R1R2 ≤ 0,3;
+  // R1 = 1 − 0,008·AT (AT < 50 m²) o 0,6; R2 = 1 − 0,0233·F (F < 30 %) o 0,3. (Antes: 0,023 y sin la regla del 0,84 → subestimaba.)
+  const Lo = 1, R1 = AT < 50 ? 1 - 0.008 * AT : 0.6, R2 = F < 30 ? 1 - 0.0233 * F : 0.3, RR = R1 * R2;
+  const Lr = RR >= 0.84 ? Lo : (RR > 0.3 ? Lo * RR : 0.3 * Lo);
+  // Nieve NCh431:2010 — LEÍDA 19-nov: Tabla 1 (48°–55°): 0–300 m pg = 0,50 kN/m²; 300–1000 m = 1,25; > 1000 m sin información.
+  // (1) pf = 0,7·Ce·Ct·I·pg; mínimo en techos de pendiente baja (5.2): I·pg si pg ≤ 1,0 · 0,96·I si pg > 1,0.
+  // Pendiente baja: un agua < 15°; dos aguas < máx(2,38°; 21,3/W + 0,5) con W alero-cumbrera (m). (2) ps = Cs·pf, Cs Figura 1.
+  const pg = latBanda === '48-55' ? (alt <= 300 ? 0.50 : alt <= 1000 ? 1.25 : NaN) : NaN;
+  const n0kgf = pg * 100;                                            // compatibilidad: la tabla da kg/m² con 1 kN = 100 kg
+  const ang = alfa != null ? alfa : Math.atan(F / 100) * 180 / Math.PI;
+  const [a0] = Ct <= 1.0 ? [lisa ? 5 : 30] : Ct <= 1.1 ? [lisa ? 10 : 37.5] : [lisa ? 15 : 45];   // Figura 1: Cs = 1 hasta a0, 0 en 70°
+  const K = ang <= a0 ? 1 : Math.max(0, 1 - (ang - a0) / (70 - a0));   // K = Cs
+  const pf0 = 0.7 * Ce * Ct * Is * pg;
+  const bajaPend = aguas === 1 ? ang < 15 : ang < Math.max(2.38, 21.3 / Math.max(0.1, Wcum) + 0.5);
+  const pfMin = bajaPend ? (pg <= 1.0 ? Is * pg : 0.96 * Is) : 0;
+  const S = Math.max(K * pf0, pfMin);
+  // Viento: forma ASCE 7-22 (base de NCh432:2025, cuyo texto no se leyó)
+  const q = 0.613 * Kz * Kzt * Ke * V * V / 1000;                 // kPa
+  const pTecho = q * Kd * (G * Cp - GCpi);                          // succión neta del techo (negativa = hacia arriba)
+  const W = pTecho;                                                 // en las combinaciones: negativa = levanta
+  const grav = Math.max(Lr, S, R);   // NCh3171 usa "(Lr o S o R)"; R = lluvia/agua embalsada (0 si el techo drena libre)
+  // Combinaciones NCh3171 cláusula 9 — verificadas en la Of2010 (15-nov) y en la 2017 VIGENTE (19-nov): idénticas.
+  // Contexto techo: L (sobrecarga de piso) = 0; E (sismo) se trata aparte por NCh433. W = succión neta (negativa = levanta).
+  const NC = 'NCh3171:2017';   // 19-nov: edición VIGENTE (D.Ex. 54 MINVU 2024); sus combinaciones son idénticas a la Of2010 (comparadas página a página)
+  const combos = [
+    // 9.1 Diseño por resistencia última (LRFD) — cargas mayoradas
+    {nombre: '1,4D', v: 1.4 * D, metodo: 'LRFD', fuente: NC + ' 9.1.1 (1)'},
+    {nombre: '1,2D + 0,5·máx(Lr,S,R)', v: 1.2 * D + 0.5 * grav, metodo: 'LRFD', fuente: NC + ' 9.1.1 (2), L=0'},
+    {nombre: '1,2D + 1,6·máx(Lr,S,R)', v: 1.2 * D + 1.6 * grav, metodo: 'LRFD', fuente: NC + ' 9.1.1 (3a), L=0'},
+    {nombre: '1,2D + 1,6·máx(Lr,S,R) + 0,8W', v: 1.2 * D + 1.6 * grav + 0.8 * W, metodo: 'LRFD', fuente: NC + ' 9.1.1 (3b)'},
+    {nombre: '1,2D + 1,6W + 0,5·máx(Lr,S,R)', v: 1.2 * D + 1.6 * W + 0.5 * grav, metodo: 'LRFD', fuente: NC + ' 9.1.1 (4), L=0'},
+    {nombre: '0,9D + 1,6W', v: 0.9 * D + 1.6 * W, metodo: 'LRFD', fuente: NC + ' 9.1.1 (6)'},
+    // 9.2 Diseño por tensiones admisibles (ASD) — cargas nominales
+    {nombre: 'D', v: D, metodo: 'ASD', fuente: NC + ' 9.2.1 (1)'},
+    {nombre: 'D + máx(Lr,S,R)', v: D + grav, metodo: 'ASD', fuente: NC + ' 9.2.1 (3)'},
+    {nombre: 'D + 0,75·máx(Lr,S,R)', v: D + 0.75 * grav, metodo: 'ASD', fuente: NC + ' 9.2.1 (4), L=0'},
+    {nombre: 'D + W', v: D + W, metodo: 'ASD', fuente: NC + ' 9.2.1 (5a)'},
+    {nombre: 'D + 0,75W + 0,75·máx(Lr,S,R)', v: D + 0.75 * W + 0.75 * grav, metodo: 'ASD', fuente: NC + ' 9.2.1 (6a), L=0'},
+    {nombre: '0,6D + W', v: 0.6 * D + W, metodo: 'ASD', fuente: NC + ' 9.2.1 (7)'}
+  ];
+  // Combinaciones SÍSMICAS (E) — NCh433 5.2.1 remite a las reglas de NCh3171 cl.9. Se agregan solo si E ≠ 0.
+  // NCh433 5.2.2: el sismo es carga eventual; NO se combina simultáneamente con el viento. E es la acción sísmica
+  // sobre el elemento (± ; revisar ambos signos). Su MAGNITUD se calcula con NCh433 (análisis sísmico), no aquí.
+  if (E !== 0) {
+    combos.push(
+      {nombre: '1,2D + 1,4E + 0,2S', v: 1.2 * D + 1.4 * E + 0.2 * S, metodo: 'LRFD', fuente: NC + ' 9.1.1 (5), L=0 · NCh433 5.2.1'},
+      {nombre: '0,9D + 1,4E', v: 0.9 * D + 1.4 * E, metodo: 'LRFD', fuente: NC + ' 9.1.1 (7) · NCh433 5.2.1'},
+      {nombre: 'D + E', v: D + E, metodo: 'ASD', fuente: NC + ' 9.2.1 (5b) · NCh433 5.2.1'},
+      {nombre: 'D + 0,75E + 0,75S', v: D + 0.75 * E + 0.75 * S, metodo: 'ASD', fuente: NC + ' 9.2.1 (6b), L=0 · NCh433 5.2.1'},
+      {nombre: '0,6D + E', v: 0.6 * D + E, metodo: 'ASD', fuente: NC + ' 9.2.1 (8) · NCh433 5.2.1'}
+    );
+  }
+  const lrfd = combos.filter(c => c.metodo === 'LRFD'), asd = combos.filter(c => c.metodo === 'ASD');
+  const maxPos = a => a.reduce((m, c) => c.v > m.v ? c : m), minNeg = a => a.reduce((m, c) => c.v < m.v ? c : m);
+  return {D, Lo, Lr, R1, R2, RR, n0kgf, pg, pf0, pfMin, bajaPend, Ce, Ct, Is, K, ang, S, R, qOf71: qBasicaOf71(5, 'abierto'), q, pTecho, W, combos,
+          lrfdBaja: maxPos(lrfd), lrfdSube: minNeg(lrfd), asdBaja: maxPos(asd), asdSube: minNeg(asd),
+          fuenteCombos: 'NCh3171:2017 (vigente desde abr-2025, D.Ex. 54), cláusula 9, leída en el portal gratuito del MINVU (normastecnicas.minvu.cl); las combinaciones son las mismas de la Of2010',
+          avisoRegionXII: 'Punta Arenas es Región XII: la NCh3171 cl.9 (notas de 9.1 y 9.2) EXIGE estudiar combinaciones especiales de viento y nieve que reemplacen las LRFD (3b), (4) y (5) y la ASD (6), que no sean menores que las originales.',
+          notaFundacion: 'NCh3171:2017 9.2.1 d): las combinaciones ASD (7) y (8) se pueden omitir en el cálculo de estabilidad de las fundaciones y tensiones del suelo. (La Of2010 pedía en cambio FS al volcamiento > 1,5 y/o 50 % comprimida con (7) y (8): esa nota ya no está.)',
+          notaViento: 'El 1,6W supone W con factor de direccionalidad (Kd). Si W no se redujo por direccionalidad (Kd=1), la norma permite usar 1,3W en lugar de 1,6W en (4) y (6) [NCh3171 9.1.1, excepción e].',
+          E,
+          notaSismo: E === 0 ? 'Ingresa E (acción sísmica sobre el elemento) para ver las combinaciones con sismo. Su magnitud se calcula con NCh433 — Punta Arenas es zona sísmica 2 (Ao = 0,30 g) y depende del factor R, el espectro y la masa sísmica (NCh433 5.5.1: masa = D + ≥25% de la sobrecarga). NCh433 5.2.2: el sismo NO se combina con el viento a la vez.' : 'Combinaciones sísmicas activas (NCh433 5.2.1 → NCh3171 cl.9). Revisa con ±E; la magnitud de E viene de tu análisis NCh433, no del Taller.'};
+}
+
+// ---------- COMPRESIÓN DE UN PERFIL (AISC 360 cap. E3, ASD; fórmulas de libro, verificar en la norma) ----------
+// p: perfil del catálogo (A cm², imin cm, h/b/e mm), fam: clave de familia, L en m, K adimensional, Fy MPa.
+function compresion(p, fam, {L, K = 1, Fy = 270, E = 200000}) {
+  const r = p.imin * 10, A = p.A * 100;                         // mm, mm²
+  const esb = K * L * 1000 / r;
+  const Fe = Math.PI ** 2 * E / esb ** 2;
+  const Fcr = Fy / Fe <= 2.25 ? Math.pow(0.658, Fy / Fe) * Fy : 0.877 * Fe;
+  const Pn = Fcr * A / 1000;                                    // kN
+  const lim = Math.sqrt(E / Fy);
+  let paredEsbelta = false, avisoPared = '';
+  if (fam === 'tubo_cuadrado' || fam === 'tubo_rectangular') {
+    const bt = (Math.max(p.h, p.b) - 3 * p.e) / p.e; paredEsbelta = bt > 1.40 * lim;
+    avisoPared = `pared b/e = ${bt.toFixed(0)} (límite ${(1.40 * lim).toFixed(0)})`;
+  } else if (fam === 'tubo_redondo') {
+    const dt = p.h / p.e; paredEsbelta = dt > 0.11 * E / Fy; avisoPared = `D/e = ${dt.toFixed(0)} (límite ${(0.11 * E / Fy).toFixed(0)})`;
+  } else if (fam === 'angulo_L') {
+    const bt = p.b / p.e; paredEsbelta = bt > 0.45 * lim; avisoPared = `ala b/e = ${bt.toFixed(0)} (límite ${(0.45 * lim).toFixed(0)})`;
+  } else if (fam === 'canal_U' || fam === 'costanera_CA') {
+    const bt = p.b / p.e, ht = p.h / p.e, limAla = fam === 'costanera_CA' ? 1.49 : 0.56;   // con labio el ala queda apoyada en sus dos bordes
+    paredEsbelta = bt > limAla * lim || ht > 1.49 * lim; avisoPared = `ala b/e = ${bt.toFixed(0)} (límite ${(limAla * lim).toFixed(0)}), alma h/e = ${ht.toFixed(0)} (límite ${(1.49 * lim).toFixed(0)})`;
+  }
+  if (fam === 'soldado_H') {
+    paredEsbelta = p.alaComp > 0.56 * lim || p.almaComp > 1.49 * lim;
+    avisoPared = `ala b/2t = ${p.alaComp.toFixed(1)} (límite ${(0.56 * lim).toFixed(1)}), alma h/t = ${p.almaComp.toFixed(0)} (límite ${(1.49 * lim).toFixed(0)})`;
+  }
+  const abierto = ['canal_U', 'costanera_CA', 'angulo_L', 'metalcon_CA'].includes(fam);
+  return {esb, Fe, Fcr, Pn, Padm: Pn / 1.67, Pdis: 0.9 * Pn, paredEsbelta, avisoPared, abierto, muyEsbelto: esb > 200};
+}
+
+// ---------- PERFIL H / I SOLDADO (propiedades exactas desde las planchas; mm) ----------
+function perfilSoldado({H, B, tf, tw}) {
+  const hw = H - 2 * tf;
+  const A = 2 * B * tf + hw * tw;                                        // mm²
+  const Ix = (B * H ** 3 - (B - tw) * hw ** 3) / 12;                     // mm⁴
+  const Iy = 2 * tf * B ** 3 / 12 + hw * tw ** 3 / 12;
+  const Zx = B * tf * (H - tf) + tw * hw * hw / 4;                       // módulo plástico
+  return {nombre: `H ${H}×${B}×${tf}/${tw}`, h: H, b: B, e: tf, tf, tw, A: A / 100, Ix: Ix / 1e4, Iy: Iy / 1e4, Wx: Ix / (H / 2) / 1e3, Wy: Iy / (B / 2) / 1e3,
+          Zx: Zx / 1e3, ix: Math.sqrt(Ix / A) / 10, iy: Math.sqrt(Iy / A) / 10, imin: Math.sqrt(Iy / A) / 10, P: A * 7.85e-3,
+          alaComp: B / 2 / tf, almaComp: hw / tw};
+}
+// ---------- TENSOR (barra redonda roscada con templador; AISC J3: rosca Fnt = 0,75·Fu, φ = 0,75) ----------
+function tensor({d, Fy = 270, Fu = 410}) {
+  const Ag = Math.PI * d * d / 4;
+  const fluencia = 0.9 * Fy * Ag / 1000, rosca = 0.75 * 0.75 * Fu * Ag / 1000;   // kN (LRFD)
+  return {d, Ag, fluencia, rosca, phiRn: Math.min(fluencia, rosca), kgm: Ag * 7.85e-3};
+}
+
+// ---------- SISMO: coeficiente sísmico y corte basal, método estático NCh433.Of1996 Mod.2009 (DS61) ----------
+// Q0 = C·I·P (6-1).  C = 2,75·(A0·S)/(g·R)·(T'/T*)^n (6-2), acotado entre Cmín (6.2.3.1.1) y Cmáx (Tabla 6.4).
+// A0 se maneja como fracción de g (A0g). Tablas verificadas contra el texto oficial (Tablas 6.1, 6.2, 6.3, 6.4).
+function sismoNCh433({zona = 2, suelo = 'B', R = 5.5, categoria = 'II', T = null, P = 0}) {
+  const A0g = {1: 0.20, 2: 0.30, 3: 0.40}[zona];                                   // Tabla 6.2 (fracción de g)
+  const SU = {                                                                     // Tabla 6.3: S, T' (s), n
+    A: {S: 0.90, Tp: 0.20, n: 1.00}, B: {S: 1.00, Tp: 0.35, n: 1.33},
+    C: {S: 1.05, Tp: 0.45, n: 1.40}, D: {S: 1.20, Tp: 0.85, n: 1.80}, E: {S: 1.30, Tp: 1.35, n: 1.80}
+  }[suelo];
+  const fR = {2: 0.90, 3: 0.60, 4: 0.55, 5.5: 0.40, 6: 0.35, 7: 0.35}[R];          // Tabla 6.4: Cmáx = fR·S·A0/g
+  const I = {I: 0.6, II: 1.0, III: 1.2, IV: 1.2}[categoria];                       // Tabla 6.1
+  if (A0g == null || !SU || fR == null || I == null) return {error: 'zona (1-3), suelo (A-E), R (2,3,4,5.5,6,7) o categoría (I-IV) inválidos'};
+  const Cmin = A0g * SU.S / 6;                                                      // 6.2.3.1.1
+  const Cmax = fR * SU.S * A0g;                                                     // Tabla 6.4
+  let C = null, Cfin = null, Q0 = null;
+  if (T != null && T > 0) {
+    C = 2.75 * A0g * SU.S / R * Math.pow(SU.Tp / T, SU.n);                          // (6-2)
+    Cfin = Math.min(Math.max(C, Cmin), Cmax);
+    Q0 = P > 0 ? Cfin * I * P : null;                                              // (6-1), kN si P en kN
+  }
+  return {zona, suelo, R, categoria, A0g, S: SU.S, Tp: SU.Tp, n: SU.n, I, fR,
+          Cmin, Cmax, C, Cfin, cortanteFrac: Cfin != null ? Cfin * I : null, Q0,
+          nota: 'Método estático NCh433 (6.2). T* (período) necesita cálculo fundamentado (6.2.4). P = peso sísmico = D + ≥25% sobrecarga (5.5.1), sobrecarga de techo puede ser 0. Q0 es el CORTE BASAL total; repartirlo a un elemento requiere el modelo completo. Punta Arenas = zona 2.'};
+}
+
+// ---------- ZAPATA AISLADA (19-nov-2026) ----------
+// Suelo (ASD, cargas nominales): combinaciones NCh3171:2017 9.2.1 (vigente; iguales a la Of2010) (las mismas de cargasTecho) + nota de
+// fundaciones superficiales aisladas para (7)/(8). Hormigón (LRFD): combinaciones 9.1.1 + ACI 318 (valores en ZAP_ACI,
+// con su estado de verificación). Unidades: kN, m, kPa, MPa. N positiva = baja (comprime el suelo); negativa = levanta.
+// M en kN·m y H en kN, en la dirección del lado B (la zapata se revisa en esa dirección; el viento y el sismo se toman ±).
+const ZAP_ACI = {
+  // VERIFICADO 19-nov (investigador): en Chile rige el DS 60 (V. y U.) 2011 = ACI 318S-08 con adecuaciones chilenas. Valores leídos
+  // en ACI 318S-05 (mismos en 08): φ 9.3.2; vc punz. 11.12.2.1 (αs 40 interior); vc 1 dir 11.3.1.1; momento en la cara 15.4.2;
+  // ρmín 0,0018 Gr 420 (10.5.4 → 7.12.2.1); s máx 3h y 450 mm (10.5.4); ≥150 mm sobre la armadura (15.7).
+  // RECUBRIMIENTO CHILENO: el DS 60 reemplaza 7.7.1 → contra el suelo 50 mm (normal) / 70 mm (severo), no los 75 del ACI.
+  // γ hormigón armado 2.500 kg/m³ (NCh1537.Of86 Anexo A) ≈ 25 kN/m³. λs (ACI 318-19) se permite despreciar en zapatas (13.2.6.2).
+  fuente: 'DS 60 (V. y U.) 2011 = ACI 318S-08 con adecuaciones chilenas', verificado: true,
+  phiV: 0.75, phiM: 0.90, vcPunz: [0.33, 0.17, 0.083], alfaS: 40, vcUna: 0.17, rhoMin: 0.0018, recNormal: 0.050, recSevero: 0.070,
+  hMinSobreArm: 0.15, sMaxH: 3, sMax: 0.45, gammaC: 25
+};
+function zapata({B, Lz, h, Df, c1 = 0.3, c2 = 0.3, gammaS = 18, qadm = null, mu = 0.45, fc = 25, fy = 420, db = 0.012, expo = 'normal', anclada = false, revisar78 = true,
+                 D = 0, L = 0, grav = 0, W = {N: 0, H: 0, M: 0}, E = null}) {
+  if (!(B > 0 && Lz > 0 && h > 0 && Df >= h)) throw new Error('Medidas: B, L y h positivos; el sello Df debe ser ≥ la altura h de la zapata');
+  if (!(qadm > 0)) throw new Error('Falta la tensión admisible del suelo q adm (kPa): sale del estudio de suelos, no hay valor por defecto');
+  const A = B * Lz, NC = 'NCh3171:2017';
+  const Wz = A * h * ZAP_ACI.gammaC;                                   // peso de la zapata
+  const Wp = c1 * c2 * (Df - h) * ZAP_ACI.gammaC;                      // pedestal hasta el nivel de terreno
+  const Ws = (A - c1 * c2) * (Df - h) * gammaS;                        // relleno sobre la zapata
+  const Dt = D + Wz + Wp + Ws;                                         // todo lo permanente que llega al sello
+  W = Object.assign({N: 0, H: 0, M: 0}, W || {});
+  const accion = (fD, fL, fG, fW, fE, sE) => ({                        // N al sello, H y M (M en el sello = M + H·Df)
+    N: fD * Dt + fL * L + fG * grav + fW * W.N + (E ? fE * sE * E.N : 0),
+    H: Math.abs(fW * W.H) + (E ? Math.abs(fE * E.H) : 0),
+    M: Math.abs(fW * (W.M + W.H * Df)) + (E ? Math.abs(fE * (E.M + E.H * Df)) : 0)
+  });
+  const asd = [
+    ['D', 1, 0, 0, 0, 0, '9.2.1 (1)'], ['D + L', 1, 1, 0, 0, 0, '9.2.1 (2)'], ['D + máx(Lr,S,R)', 1, 0, 1, 0, 0, '9.2.1 (3)'],
+    ['D + 0,75L + 0,75·máx(Lr,S,R)', 1, .75, .75, 0, 0, '9.2.1 (4)'], ['D + W', 1, 0, 0, 1, 0, '9.2.1 (5a)'],
+    ['D + 0,75W + 0,75L + 0,75·máx(Lr,S,R)', 1, .75, .75, .75, 0, '9.2.1 (6a)'], ['0,6D + W', .6, 0, 0, 1, 0, '9.2.1 (7)']];
+  if (E) asd.push(['D + E', 1, 0, 0, 0, 1, '9.2.1 (5b)'], ['D + 0,75E + 0,75L + 0,75S', 1, .75, .75, 0, .75, '9.2.1 (6b)'],
+                  ['0,6D + E', .6, 0, 0, 0, 1, '9.2.1 (8)']);
+  const filas = [];
+  asd.forEach(([nombre, fD, fL, fG, fW, fE, cl]) => (E && fE ? [1, -1] : [1]).forEach(sE => {
+    const a = accion(fD, fL, fG, fW, fE, sE), especial = /\((7|8)\)/.test(cl);
+    const f = {nombre: nombre + (E && fE ? (sE > 0 ? ' (E baja)' : ' (E sube)') : ''), fuente: NC + ' ' + cl, N: a.N, H: a.H, M: a.M, especial};
+    if (a.N <= 0) { Object.assign(f, {levanta: true, omitible: especial, cuenta: !especial || revisar78, ok: !(!especial || revisar78), qmax: 0, qmin: 0, comprimida: 0, e: Infinity, FSv: 0, FSd: 0}); filas.push(f); return; }
+    const e = a.M / a.N;
+    if (e <= B / 6) { f.qmax = a.N / A * (1 + 6 * e / B); f.qmin = a.N / A * (1 - 6 * e / B); f.comprimida = 1; }
+    else if (e < B / 2) { const c = 3 * (B / 2 - e); f.qmax = 2 * a.N / (c * Lz); f.qmin = 0; f.comprimida = c / B; }
+    else { f.qmax = Infinity; f.qmin = 0; f.comprimida = 0; }
+    f.e = e; f.FSv = a.M > 1e-9 ? a.N * (B / 2) / a.M : Infinity;      // vuelco respecto del borde
+    f.FSd = a.H > 1e-9 ? mu * a.N / a.H : Infinity;                    // deslizamiento
+    f.okSuelo = f.qmax <= qadm;
+    // NCh3171:2017 9.2.1 d): (7) y (8) se pueden OMITIR en estabilidad de fundaciones y tensiones del suelo. Por defecto se revisan
+    // igual (conservador: en techos livianos el arranque con 0,6D + W es real). FS vuelco 1,5 ya no es norma: era la nota de la Of2010.
+    f.omitible = especial; f.cuenta = !especial || revisar78;
+    f.okVuelco = especial ? (f.FSv >= 1.5) : true;
+    f.okDesliz = f.FSd >= 1.5;
+    f.sismo = !!(E && fE);                                              // NCh433 7.2.1: con sismo, ≥ 80 % comprimida (salvo anclajes al suelo)
+    f.okSismo80 = f.sismo && !anclada ? f.comprimida >= 0.8 - 1e-9 : true;
+    f.ok = !f.cuenta || (f.okSuelo && f.okVuelco && f.okDesliz && f.okSismo80);
+    filas.push(f);
+  }));
+  // ---- hormigón (LRFD): presión NETA de las cargas de la columna (el peso propio y el relleno no flectan la zapata)
+  const lrfdComb = [['1,4D', 1.4, 0, 0, 0, 0, '9.1.1 (1)'], ['1,2D + 1,6L + 0,5·máx(Lr,S,R)', 1.2, 1.6, .5, 0, 0, '9.1.1 (2)'],
+    ['1,2D + 1,6·máx(Lr,S,R) + L', 1.2, 1, 1.6, 0, 0, '9.1.1 (3a)'], ['1,2D + 1,6·máx(Lr,S,R) + 0,8W', 1.2, 0, 1.6, .8, 0, '9.1.1 (3b)'],
+    ['1,2D + 1,6W + L + 0,5·máx(Lr,S,R)', 1.2, 1, .5, 1.6, 0, '9.1.1 (4)'], ['0,9D + 1,6W', .9, 0, 0, 1.6, 0, '9.1.1 (6)']];
+  if (E) lrfdComb.push(['1,2D + 1,4E + L + 0,2S', 1.2, 1, .2, 0, 1.4, '9.1.1 (5)'], ['0,9D + 1,4E', .9, 0, 0, 0, 1.4, '9.1.1 (7)']);
+  let qu = 0, cu = null;
+  lrfdComb.forEach(([nombre, fD, fL, fG, fW, fE, cl]) => (E && fE ? [1, -1] : [1]).forEach(sE => {
+    const N = fD * D + fL * L + fG * grav + fW * W.N + (E ? fE * sE * E.N : 0);
+    const M = Math.abs(fW * (W.M + W.H * h)) + (E ? Math.abs(fE * (E.M + E.H * h)) : 0);
+    if (N <= 0) return;
+    const e = M / N, q = e <= B / 6 ? N / A * (1 + 6 * e / B) : (e < B / 2 ? 2 * N / (3 * (B / 2 - e) * Lz) : Infinity);
+    if (q > qu) { qu = q; cu = {nombre, fuente: NC + ' ' + cl, N, M, q}; }
+  }));
+  const K = ZAP_ACI, rec = expo === 'severa' ? K.recSevero : K.recNormal, rq = Math.sqrt(fc), d = h - rec - db;          // d al centro de las dos capas
+  const est = {d, qu, combo: cu, rec, sMax: Math.min(K.sMaxH * h, K.sMax)};
+  if (d > 0 && qu > 0) {
+    // punzonamiento (sección crítica a d/2 de la cara) — qu uniforme = qmáx (conservador)
+    const b0 = 2 * (c1 + d) + 2 * (c2 + d), beta = Math.max(c1, c2) / Math.min(c1, c2);
+    const vc = Math.min(K.vcPunz[0], K.vcPunz[1] * (1 + 2 / beta), K.vcPunz[2] * (2 + K.alfaS * d / b0)) * rq;   // MPa
+    const Vu = qu * (A - (c1 + d) * (c2 + d)), phiVc = K.phiV * vc * b0 * d * 1000;
+    est.punz = {b0, Vu, phiVc, uso: Vu / phiVc, ok: Vu <= phiVc};
+    // corte en una dirección (a d de la cara) y flexión (en la cara), en las dos direcciones
+    const dir = (largo, ancho, c) => { const vol = (largo - c) / 2;
+      const Vu1 = qu * ancho * Math.max(0, vol - d), phiVc1 = K.phiV * K.vcUna * rq * ancho * d * 1000;
+      const Mu = qu * ancho * vol * vol / 2;                                       // kN·m
+      // As para Mu = φ·As·fy·(d − a/2), a = As·fy/(0,85·f'c·b)  (m², fy y f'c en MPa → kN/m²·1000)
+      const fyk = fy * 1000, fck = fc * 1000, k = fyk * fyk / (2 * 0.85 * fck * ancho);
+      const disc = (fyk * d) ** 2 - 4 * k * Mu / K.phiM;
+      const AsReq = disc >= 0 ? (fyk * d - Math.sqrt(disc)) / (2 * k) : Infinity;
+      const AsMin = K.rhoMin * ancho * h, As = Math.max(AsReq, AsMin);
+      return {vuelo: vol, Vu: Vu1, phiVc: phiVc1, usoCorte: Vu1 / phiVc1, okCorte: Vu1 <= phiVc1, Mu, AsReq, AsMin, As,
+              cm2: As * 1e4, cm2PorM: As * 1e4 / ancho, okFlex: isFinite(AsReq), mandaMin: AsMin >= AsReq};
+    };
+    est.dirB = dir(B, Lz, c1); est.dirL = dir(Lz, B, c2);
+    est.okH = (h - rec - 2 * db) >= K.hMinSobreArm - 1e-9;
+    est.ok = est.punz.ok && est.dirB.okCorte && est.dirL.okCorte && est.dirB.okFlex && est.dirL.okFlex && est.okH;
+  } else est.ok = false;
+  const peor = (k) => filas.reduce((m, f) => (f[k] > m[k] ? f : m), filas[0]);
+  return {A, Wz, Wp, Ws, Dt, filas, qmaxPeor: peor('qmax'), est, aci: ZAP_ACI,
+    okSuelo: filas.every(f => !f.cuenta || (!f.levanta && f.okSuelo)), okVuelco: filas.every(f => !f.cuenta || (!f.levanta && f.okVuelco)),
+    okDesliz: filas.every(f => !f.cuenta || (!f.levanta && f.okDesliz)), okLevanta: filas.every(f => !f.cuenta || !f.levanta),
+    okSismo80: filas.every(f => !f.cuenta || (!f.levanta && f.okSismo80)), haySismo: !!E, revisar78,
+    ok: filas.every(f => f.ok) && est.ok,
+    notaVuelco: 'NCh3171:2017 9.2.1 d): las ASD (7) y (8) se pueden omitir en estabilidad de fundaciones y tensiones del suelo; aquí se revisan igual salvo que lo desmarques (conservador). FS vuelco ≥ 1,5 en (7)/(8) era la nota de la Of2010, hoy es práctica. Dato útil: en zapata rectangular FS = B/(2e) ≥ 1,5 ⇔ e ≤ B/3 ⇔ ≥ 50 % comprimida.',
+    notaDesliz: 'Deslizamiento: FS = μ·N/H ≥ 1,5 es práctica habitual (no la fija la NCh3171); μ depende del suelo.',
+    notaSismo80: 'NCh433 7.2.1: con sismo, al menos el 80 % del área de cada fundación aislada debe quedar comprimida (no rige si hay anclajes entre la fundación y el suelo). 7.2.2: zapatas aisladas sin restricción lateral adecuada se unen con cadenas de amarre para ±10 % de la carga vertical.',
+    notaVigencia: 'Normas: combinaciones NCh3171:2017 (vigente, D.Ex. 54 MINVU; comparadas con la Of2010: iguales, cambia la nota de fundaciones). Sismo NCh433.Of1996 Mod. 2009 hasta ≈10-feb-2027 (luego NCh433:2026). Hormigón DS 60 = ACI 318S-08 (NCh430:2026 aprobada, sin decreto).',
+    notaSuelo: 'q adm sale del estudio de suelos (mecánica de suelos). Sin estudio no hay valor por defecto: en Punta Arenas hay suelos blandos («mazacote»).'};
+}
+
+// ---------- MONTANTE METALCON A COMPRESIÓN — NCh427/2:2019 (= AISI S100-12) (19-nov-2026) ----------
+// Leído en normastecnicas.minvu.cl: B2.1/B5 (ρ = (1 − 0,22/λ)/λ si λ > 0,673; λ = √(f/Fcr), Fcr = k·π²E/(12(1−μ²))·(t/w)²),
+// B3.1 pestaña no atiesada k = 0,43, B4 ala con pestaña simple (ec. B4-1 a B4-11, Tabla B4-1), C4.1 Pn = Ae·Fn, Ωc = 1,80,
+// φc = 0,85, Fn (C4.1-2/3), Fe = mín(flexional C4.1.1, flexo-torsional C4.1.2). El distorsional C4.2 está más abajo (distorsionalC).
+// Propiedades de pared delgada por línea media (esquinas vivas): A, Ix, Iy, J = Σ l·t³/3, centro de corte y Cw por
+// coordenada sectorial (el polo se busca resolviendo ∫ω·x dA = ∫ω·y dA = 0; así no hay que adivinar signos).
+function seccionPared(pts, t) {           // pts: polilínea de la línea media [[x,y],...] en cm; t en cm
+  const seg = []; for (let i = 0; i + 1 < pts.length; i++) seg.push([pts[i], pts[i + 1], Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])]);
+  const A = seg.reduce((s, [, , l]) => s + l * t, 0);
+  const xc = seg.reduce((s, [p, q, l]) => s + l * t * (p[0] + q[0]) / 2, 0) / A, yc = seg.reduce((s, [p, q, l]) => s + l * t * (p[1] + q[1]) / 2, 0) / A;
+  const lin = (a1, a2, b1, b2, l) => t * l / 6 * (2 * a1 * b1 + a1 * b2 + a2 * b1 + 2 * a2 * b2);   // ∫ (lineal)(lineal) dA
+  let Ix = 0, Iy = 0, Ixy = 0, J = 0;
+  seg.forEach(([p, q, l]) => { const [x1, y1, x2, y2] = [p[0] - xc, p[1] - yc, q[0] - xc, q[1] - yc];
+    Ix += lin(y1, y2, y1, y2, l); Iy += lin(x1, x2, x1, x2, l); Ixy += lin(x1, x2, y1, y2, l); J += l * t ** 3 / 3; });
+  const sector = (px, py) => { const w = [0]; for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]];
+    w.push(w[i] + ((a[0] - px) * (b[1] - py) - (b[0] - px) * (a[1] - py))); } return w; };
+  const prod = (w) => { let Iwx = 0, Iwy = 0, Sw = 0; seg.forEach(([p, q, l], i) => { const [x1, y1, x2, y2] = [p[0] - xc, p[1] - yc, q[0] - xc, q[1] - yc];
+    Iwx += lin(w[i], w[i + 1], x1, x2, l); Iwy += lin(w[i], w[i + 1], y1, y2, l); Sw += t * l * (w[i] + w[i + 1]) / 2; }); return {Iwx, Iwy, Sw}; };
+  const o = prod(sector(xc, yc)), ex = prod(sector(xc + 1, yc)), ey = prod(sector(xc, yc + 1));
+  // ω es lineal en el polo: resolver [dIwx/dpx dIwx/dpy; dIwy/dpx dIwy/dpy]·[dx,dy] = −[Iwx, Iwy]
+  const a11 = ex.Iwx - o.Iwx, a12 = ey.Iwx - o.Iwx, a21 = ex.Iwy - o.Iwy, a22 = ey.Iwy - o.Iwy, det = a11 * a22 - a12 * a21;
+  const dx = (-o.Iwx * a22 + o.Iwy * a12) / det, dy = (-a11 * o.Iwy + a21 * o.Iwx) / det;
+  const w = sector(xc + dx, yc + dy), {Sw} = prod(w), wm = Sw / A;
+  let Cw = 0; seg.forEach(([, , l], i) => { Cw += lin(w[i] - wm, w[i + 1] - wm, w[i] - wm, w[i + 1] - wm, l); });
+  return {A, xc, yc, Ix, Iy, Ixy, J, Cw, xs: xc + dx, ys: yc + dy, xo: dx, yo: dy};
+}
+// C atiesado (montante Metalcon): h alto, b ala, c pestaña (medidas EXTERIORES, mm), e espesor (mm). Eje x = eje de simetría
+// (horizontal, a media altura) como pide la AISI para secciones de simetría simple.
+function propiedadesC({h, b, c, e}) {
+  const t = e / 10, H = (h - e) / 10, B = (b - e) / 10, C = (c - e / 2) / 10;     // línea media en cm
+  const pts = c > 0 ? [[B, H / 2 - C], [B, H / 2], [0, H / 2], [0, -H / 2], [B, -H / 2], [B, -H / 2 + C]] : [[B, H / 2], [0, H / 2], [0, -H / 2], [B, -H / 2]];
+  // en estas coordenadas el alma es vertical (eje y) → «Ix» de la tabla Cintac (flexión fuerte) es el momento respecto del eje horizontal
+  const s = seccionPared(pts, t);
+  return {t, A: s.A, Ix: s.Ix, Iy: s.Iy, J: s.J, Cw: s.Cw, xo: s.xo, rx: Math.sqrt(s.Ix / s.A), ry: Math.sqrt(s.Iy / s.A), lineaMedia: {H, B, C}};
+}
+function montanteMetalcon({h, b, c, e, Fy = 275.8, E = 203000, G = 78000, KxLx, KyLy, KtLt, Rint = null}) {
+  const p = propiedadesC({h, b, c, e}), t = e;                                   // t en mm para anchos efectivos
+  const R = Rint == null ? e : Rint;                                             // radio interior de plegado (supuesto = t si no se da)
+  const wWeb = h - 2 * (R + t), wFl = b - 2 * (R + t), dLip = Math.max(0, c - (R + t));   // anchos PLANOS (mm)
+  const mu = 0.3, rho = (k, w, f) => { const Fcr = k * Math.PI ** 2 * E / (12 * (1 - mu * mu)) * (t / w) ** 2, lam = Math.sqrt(f / Fcr);
+    return {lam, rho: lam <= 0.673 ? 1 : Math.min(1, (1 - 0.22 / lam) / lam)}; };
+  const efectiva = f => {                                                        // área efectiva (mm²) a la tensión f (MPa)
+    const web = rho(4, wWeb, f), bWeb = web.rho * wWeb;
+    let bFl = wFl, ds = dLip, k = 4, RI = 1;
+    if (c > 0) { const S = 1.28 * Math.sqrt(E / f), wt = wFl / t;
+      const dsp = rho(0.43, dLip, f).rho * dLip;                                 // d's: pestaña no atiesada (B3.1, k = 0,43)
+      if (wt <= 0.328 * S) { bFl = wFl; ds = dsp; }                              // B4-1..3
+      else { const Ia = Math.min(399 * t ** 4 * (wt / S - 0.328) ** 3, t ** 4 * (115 * wt / S + 5));   // B4-8
+        const Is = dLip ** 3 * t / 12; RI = Math.min(1, Is / Ia);                // B4-9, B4-10 (θ = 90°)
+        const n = Math.max(1 / 3, 0.582 - wt / (4 * S));                         // B4-11
+        const Dw = c / wFl; k = Math.min(4, (Dw <= 0.25 ? 3.57 : 4.82 - 5 * Dw) * RI ** n + 0.43);   // Tabla B4-1
+        bFl = rho(k, wFl, f).rho * wFl; ds = dsp * RI; }                         // b1 + b2 = b; B4-6
+    } else bFl = rho(0.43, wFl, f).rho * wFl;
+    const Ag = p.A * 100, Ae = Ag - t * ((wWeb - bWeb) + 2 * (wFl - bFl) + 2 * (dLip - ds));
+    return {Ae, bWeb, bFl, ds, k, RI, lamWeb: web.lam};
+  };
+  // pandeo global (C4.1.1 flexional, C4.1.2 flexo-torsional; x = eje de simetría). Unidades: cm, MPa.
+  const Ag = p.A, ro2 = p.rx ** 2 + p.ry ** 2 + p.xo ** 2, beta = 1 - p.xo ** 2 / ro2;
+  const sex = Math.PI ** 2 * E / (KxLx / p.rx) ** 2, sey = Math.PI ** 2 * E / (KyLy / p.ry) ** 2;
+  const st = (G * p.J + Math.PI ** 2 * E * p.Cw / KtLt ** 2) / (Ag * ro2);
+  const sFT = ((sex + st) - Math.sqrt((sex + st) ** 2 - 4 * beta * sex * st)) / (2 * beta);
+  const Fe = Math.min(sey, sFT), lc = Math.sqrt(Fy / Fe);
+  const Fn = lc <= 1.5 ? 0.658 ** (lc * lc) * Fy : 0.877 / (lc * lc) * Fy;          // C4.1-2 / C4.1-3
+  const ef = efectiva(Fn), Pn = ef.Ae * Fn / 1000;                                 // kN
+  const ef0 = efectiva(Fy), P0 = ef0.Ae * Fy / 1000;                               // corto (sin pandeo global)
+  return {prop: p, ro2, beta, sex, sey, st, sFT, Fe, manda: sey <= sFT ? 'flexional eje débil' : 'flexo-torsional', lc, Fn,
+    ...ef, Pn, Pa: Pn / 1.80, Pd: 0.85 * Pn, Pa0: P0 / 1.80, Ae0: ef0.Ae, anchos: {wWeb, wFl, dLip, R},
+    falta: 'Esta función es solo C4.1; el distorsional C4.2 está en distorsionalC() y el mínimo en montanteUsado().'};
+}
+
+// ---------- PANDEO DISTORSIONAL de montantes C — NCh427/2:2019 C4.2(a) (19-nov) ----------
+// Fd = (kφfe + kφwe + kφ)/(k̃φfg + k̃φwg) (C4.2-6) · kφwe = Et³/(6ho(1−μ²)) (C4.2-7) · k̃φwg = (π/L)²·t·ho³/60 (C4.2-8)
+// L = mín(Lcr, Lm) · Lcr = [6π⁴ho(1−μ²)/t³ · (Ixf(xof−hxf)² + Cwf − Ixyf²/Iyf·(xof−hxf)²)]^¼ (C4.2-9)
+// kφfe (C3.1.4-9) = (π/L)⁴[E·Ixf(xof−hxf)² + E·Cwf − E·Ixyf²/Iyf·(xof−hxf)²] + (π/L)²·G·Jf
+// k̃φfg (C3.1.4-11; la C4.2 de la NCh dice «C3.1.4-15», errata de numeración) = (π/L)²[Af((xof−hxf)²(Ixyf/Iyf)² − 2yof(xof−hxf)(Ixyf/Iyf) + hxf² + yof²) + Ixf + Iyf]
+// Pcrd = Ag·Fd, Py = Ag·Fy, λd = √(Py/Pcrd): λd ≤ 0,561 → Pn = Py; si no Pn = (1 − 0,25(Pcrd/Py)^0,6)(Pcrd/Py)^0,6·Py (C4.2-1/2). Ωc 1,80.
+// Propiedades del ala (con su pestaña) por línea media, ejes en el centroide del ala, x a la derecha (hacia la pestaña), y hacia abajo
+// (hacia donde apunta la pestaña). El centro de corte de esa «L» de pared delgada es la esquina ala-pestaña → Cwf = 0.
+function alaConPestana(B, C, t) {                                        // mm
+  const s = seccionPared([[0, 0], [B, 0], [B, C]], t);                   // unión ala/alma en (0,0); pestaña hacia +y (abajo)
+  return {Af: s.A, Ixf: s.Ix, Iyf: s.Iy, Ixyf: s.Ixy, Jf: s.J, Cwf: 0, xof: B - s.xc, hxf: -s.xc, yof: -s.yc};
+}
+function distorsionalC({h, b, c, e, Fy = 275.8, E = 203000, G = 78000, Lm, kphi = 0, mu = 0.3}) {
+  const t = e, ho = h, B = b - e, C = c - e / 2;                         // ho: altura exterior del alma (Figura B2.3-2)
+  const f = alaConPestana(B, C, t), d = f.xof - f.hxf;                    // (xof − hxf) = B
+  const brazo = f.Ixf * d * d + f.Cwf - f.Ixyf ** 2 / f.Iyf * d * d;
+  const Lcr = Math.pow(6 * Math.PI ** 4 * ho * (1 - mu * mu) / t ** 3 * brazo, 0.25);
+  const L = Math.min(Lcr, Lm == null ? Lcr : Lm), pL = Math.PI / L;
+  const kfe = pL ** 4 * E * brazo + pL ** 2 * G * f.Jf;
+  const kwe = E * t ** 3 / (6 * ho * (1 - mu * mu));
+  const r = f.Ixyf / f.Iyf;
+  const kfg = pL ** 2 * (f.Af * (d * d * r * r - 2 * f.yof * d * r + f.hxf ** 2 + f.yof ** 2) + f.Ixf + f.Iyf);
+  const kwg = pL ** 2 * t * ho ** 3 / 60;
+  const Fd = (kfe + kwe + kphi) / (kfg + kwg);
+  const Ag = propiedadesC({h, b, c, e}).A * 100, Py = Ag * Fy, Pcrd = Ag * Fd, ld = Math.sqrt(Py / Pcrd);
+  const Pn = (ld <= 0.561 ? Py : (1 - 0.25 * (Pcrd / Py) ** 0.6) * (Pcrd / Py) ** 0.6 * Py) / 1000;   // kN
+  return {ala: f, Lcr, L, kfe, kwe, kfg, kwg, Fd, Pcrd: Pcrd / 1000, Py: Py / 1000, ld, Pn, Pa: Pn / 1.80, Pd: 0.85 * Pn};
+}
+// Capacidad usada en el Taller = mín(C4.1, C4.2) como pide la norma, y además ≤ la admisible corta publicada por Cintac (Manual
+// Metalcon 2012) cuando es menor: en 90/100 Cintac publica ~7-9 % menos que nuestro cálculo y NO es el distorsional (lo calculamos
+// y queda igual al local); en 200/250CA16 Cintac publica 18-20 % MÁS que el C4.2 vigente (su manual parece anterior a la C4.2).
+// Distorsional con Lm = Lcr y kφ = 0 (conservador: no se cuenta la ayuda de planchas ni cadenetas contra el distorsional).
+function montanteUsado(perfil, opts) { const m = montanteMetalcon({...perfil, ...opts}), dd = distorsionalC({...perfil, Lm: null}), kgf = 9.80665 / 1000;
+  const tope = perfil.adm && perfil.adm.Pmax_kgf ? perfil.adm.Pmax_kgf * kgf : null;
+  const cands = [['local y global (C4.1)', m.Pa], ['distorsional (C4.2)', dd.Pa]]; if (tope != null) cands.push(['tope corto Cintac', tope]);
+  const [manda, Pa] = cands.reduce((a, b) => (b[1] < a[1] ? b : a));
+  return {...m, dist: dd, PaC41: m.Pa, PaC42: dd.Pa, PaTope: tope, PaUsado: Pa, mandaFinal: manda, limitaCintac: manda === 'tope corto Cintac'}; }
+
+
+// ---------- VIGA METALCON A FLEXIÓN — NCh427/2:2019 (19-nov) ----------
+// C3.1.1(a) Mn = Se·Fy (Ωb 1,67) · B2.3 alma con gradiente: ψ = |f2/f1|, k = 4 + 2(1+ψ)³ + 2(1+ψ); ho/bo ≤ 4: b1 = be/(3+ψ),
+// b2 = be/2 (ψ > 0,236) o be − b1; ho/bo > 4: b1 = be/(3+ψ), b2 = be/(1+ψ) − b1 (la NCh escribe «b1» en B2.3-7: errata) ·
+// B4 ala comprimida con pestaña (la pestaña se toma en compresión uniforme, B3.1: algo conservador) · C3.1.2.1 volcamiento:
+// Fe = Cb·ro·A/Sf·√(σey·σt); Fe ≥ 2,78Fy → sin volcamiento; 0,56Fy < Fe < 2,78Fy → Fc = 10/9·Fy(1 − 10Fy/(36Fe)); Fe ≤ 0,56Fy → Fc = Fe;
+// Mn = Sc·Fc · C3.1.4 distorsional: Lcr = [4π⁴ho(1−μ²)/t³·(…) + π⁴ho⁴/720]^¼; kφwe = Et³/(12(1−μ²))·(3/ho + (π/L)²·19ho/60 + (π/L)⁴·ho³/240);
+// k̃φwg (C3.1.4-12, ξweb = 2 en flexión pura; denominador «430(L/ho)⁴» tal como está en la NCh); Fd = β(kφfe+kφwe+kφ)/(k̃φfg+k̃φwg), β = 1;
+// Mcrd = Sf·Fd; λd ≤ 0,673 → Mn = My; si no Mn = (1 − 0,22(Mcrd/My)^0,5)(Mcrd/My)^0,5·My · C3.2.1 corte: Vn = Aw·Fv, Ωv 1,60, kv 5,34.
+function moduloEfectivoC({h, b, c, e, f: Fext, E = 203000, Rint = null}) {   // Se (mm³) con la fibra comprimida a Fext (MPa)
+  const t = e, R = Rint == null ? e : Rint, H = h - e, Bc = b - e, Cc = c - e / 2;
+  const wWeb = h - 2 * (R + t), wFl = b - 2 * (R + t), dLip = Math.max(0, c - (R + t));
+  const mu = 0.3, rho = (k, w, fs) => { if (fs <= 0) return 1; const Fcr = k * Math.PI ** 2 * E / (12 * (1 - mu * mu)) * (t / w) ** 2, lam = Math.sqrt(fs / Fcr);
+    return lam <= 0.673 ? 1 : Math.min(1, (1 - 0.22 / lam) / lam); };
+  const yTop = H / 2 + t / 2, yFlat = H / 2 - (R + t / 2);
+  let yNA = 0, res = null;
+  for (let it = 0; it < 60; it++) {
+    const s = (y) => Fext * (y - yNA) / (yTop - yNA);                         // tensión (compresión +) a la altura y
+    // ala superior + pestaña (B4) a la tensión del ala
+    const fFl = s(H / 2), S = 1.28 * Math.sqrt(E / fFl), wt = wFl / t;
+    const dsp = rho(0.43, dLip, fFl) * dLip; let bFl, ds;
+    if (wt <= 0.328 * S) { bFl = wFl; ds = dsp; }
+    else { const Ia = Math.min(399 * t ** 4 * (wt / S - 0.328) ** 3, t ** 4 * (115 * wt / S + 5)), RI = Math.min(1, dLip ** 3 * t / 12 / Ia);
+      const n = Math.max(1 / 3, 0.582 - wt / (4 * S)), Dw = c / wFl, k = Math.min(4, (Dw <= 0.25 ? 3.57 : 4.82 - 5 * Dw) * RI ** n + 0.43);
+      bFl = rho(k, wFl, fFl) * wFl; ds = dsp * RI; }
+    // alma con gradiente (B2.3)
+    const f1 = s(yFlat), f2 = s(-yFlat), psi = Math.abs(f2 / f1), kw = 4 + 2 * (1 + psi) ** 3 + 2 * (1 + psi);
+    const be = rho(kw, wWeb, f1) * wWeb, b1 = be / (3 + psi);
+    const b2 = h / b <= 4 ? (psi > 0.236 ? be / 2 : be - b1) : be / (1 + psi) - b1;
+    const comp = Math.max(0, yFlat - yNA), hueco = Math.max(0, comp - (b1 + b2));
+    // segmentos efectivos: [tipo, y1, y2, largo] — horizontales con y fijo; verticales de y1 a y2
+    const seg = [['h', H / 2, H / 2, Bc - (wFl - bFl)], ['h', -H / 2, -H / 2, Bc],
+      ['v', H / 2 - Cc + (dLip - ds), H / 2], ['v', -H / 2, -H / 2 + Cc]];
+    if (hueco > 0) { const ya = yFlat - b1, yb = ya - hueco; seg.push(['v', ya, H / 2], ['v', -H / 2, yb]); } else seg.push(['v', -H / 2, H / 2]);
+    let A = 0, Ay = 0; seg.forEach(([tp, y1, y2, L]) => { const a = tp === 'h' ? L * t : (y2 - y1) * t; A += a; Ay += a * (tp === 'h' ? y1 : (y1 + y2) / 2); });
+    const yN = Ay / A;
+    let I = 0; seg.forEach(([tp, y1, y2, L]) => { if (tp === 'h') I += L * t * (y1 - yN) ** 2 + L * t ** 3 / 12; else I += t * ((y2 - yN) ** 3 - (y1 - yN) ** 3) / 3; });
+    res = {yNA: yN, Ie: I, Se: I / (yTop - yN), bFl, ds, be, b1, b2, hueco, psi, Ae: A};
+    if (Math.abs(yN - yNA) < 1e-6) break; yNA = yN;
+  }
+  return res;
+}
+function vigaMetalcon({h, b, c, e, Fy = 275.8, E = 203000, G = 78000, Lb = null, Cb = 1, Lm = null, kphi = 0}) {
+  const p = propiedadesC({h, b, c, e}), mu = 0.3, t = e;
+  const Sf = p.Ix / ((h - e) / 20 + e / 20) * 1000;                               // mm³, sección bruta a la fibra comprimida
+  const loc = moduloEfectivoC({h, b, c, e, f: Fy}), MnLoc = loc.Se * Fy / 1e6;      // kN·m
+  // volcamiento (C3.1.2.1); Lb = largo sin arriostre del ala comprimida (mm); null = arriostrada en forma continua
+  let MnLTB = Infinity, Fe = null, Fc = null, Sc = null;
+  if (Lb) { const ro2 = p.rx ** 2 + p.ry ** 2 + p.xo ** 2, Lcm = Lb / 10;
+    const sey = Math.PI ** 2 * E / (Lcm / p.ry) ** 2, st = (G * p.J + Math.PI ** 2 * E * p.Cw / Lcm ** 2) / (p.A * ro2);
+    Fe = Cb * Math.sqrt(ro2) * p.A / (Sf / 1000) * Math.sqrt(sey * st);
+    if (Fe < 2.78 * Fy) { Fc = Fe > 0.56 * Fy ? 10 / 9 * Fy * (1 - 10 * Fy / (36 * Fe)) : Fe;
+      Sc = moduloEfectivoC({h, b, c, e, f: Fc}).Se; MnLTB = Sc * Fc / 1e6; } }
+  // distorsional (C3.1.4)
+  const ho = h, B = b - e, C = c - e / 2, fa = alaConPestana(B, C, t), d = fa.xof - fa.hxf;
+  const brazo = fa.Ixf * d * d + fa.Cwf - fa.Ixyf ** 2 / fa.Iyf * d * d;
+  const Lcr = Math.pow(4 * Math.PI ** 4 * ho * (1 - mu * mu) / t ** 3 * brazo + Math.PI ** 4 * ho ** 4 / 720, 0.25);
+  const L = Math.min(Lcr, Lm == null ? Lcr : Lm), pL = Math.PI / L, r = fa.Ixyf / fa.Iyf, xi = 2;
+  const kfe = pL ** 4 * E * brazo + pL ** 2 * G * fa.Jf;
+  const kwe = E * t ** 3 / (12 * (1 - mu * mu)) * (3 / ho + pL ** 2 * 19 * ho / 60 + pL ** 4 * ho ** 3 / 240);
+  const kfg = pL ** 2 * (fa.Af * (d * d * r * r - 2 * fa.yof * d * r + fa.hxf ** 2 + fa.yof ** 2) + fa.Ixf + fa.Iyf);
+  const Lh = L / ho, kwg = ho * t * Math.PI ** 2 / 13440 * (((45360 * (1 - xi) + 62160) * Lh ** 2 + 448 * Math.PI ** 2 + (1 / Lh) ** 2 * (53 + 3 * (1 - xi)) * Math.PI ** 4) /
+    (Math.PI ** 4 + 28 * Math.PI ** 2 * Lh ** 2 + 430 * Lh ** 4));
+  const Fd = (kfe + kwe + kphi) / (kfg + kwg), My = Sf * Fy / 1e6, Mcrd = Sf * Fd / 1e6, ld = Math.sqrt(My / Mcrd);
+  const MnDist = ld <= 0.673 ? My : (1 - 0.22 * Math.sqrt(Mcrd / My)) * Math.sqrt(Mcrd / My) * My;
+  // corte (C3.2.1)
+  const R = e, hw = h - 2 * (R + t), ht = hw / t, kv = 5.34, lim = Math.sqrt(E * kv / Fy);
+  const Fv = ht <= lim ? 0.6 * Fy : ht <= 1.51 * lim ? 0.6 * Math.sqrt(E * kv * Fy) / ht : 0.904 * E * kv / ht ** 2;
+  const Vn = hw * t * Fv / 1000;
+  const cand = [['local, fluencia (C3.1.1)', MnLoc], ['volcamiento (C3.1.2)', MnLTB], ['distorsional (C3.1.4)', MnDist]];
+  const [manda, Mn] = cand.reduce((a, x) => (x[1] < a[1] ? x : a));
+  return {prop: p, Sf, local: loc, MnLoc, MnLTB, Fe, Fc, Sc, Lcr, Fd, MnDist, ld, Mn, manda, Ma: Mn / 1.67, MaLoc: MnLoc / 1.67,
+    Vn, Va: Vn / 1.60, ht, Fv, Ix: p.Ix};
+}
+// Usado en el Taller: el menor entre la norma (mín de C3.1.1, C3.1.2, C3.1.4) y lo publicado por Cintac (Manual Metalcon 2012).
+// Medido 19-nov: momento local +1,8 a +2,7 % sobre Cintac (esquinas vivas) en 6 perfiles; 200/250CA16 −4 y −10 %; el distorsional
+// queda 8-16 % bajo el local en TODOS (Cintac no lo considera); corte +7,6 % sobre Cintac en 6 perfiles (causa sin explicar).
+function vigaUsada(perfil, opts) { const v = vigaMetalcon({...perfil, ...opts}), kgf = 9.80665 / 1000, a = perfil.adm || {};
+  const McC = a.Mx_kgfcm ? a.Mx_kgfcm * kgf / 100 : null, VC = a.V_kgf ? a.V_kgf * kgf : null;
+  const cm = [['norma: ' + v.manda, v.Ma]]; if (McC != null) cm.push(['admisible publicado por Cintac', McC]);
+  const [mandaM, MaU] = cm.reduce((x, y) => (y[1] < x[1] ? y : x));
+  const VaU = VC != null ? Math.min(v.Va, VC) : v.Va;
+  return {...v, McCintac: McC, VaCintac: VC, MaUsado: MaU, mandaM, VaUsado: VaU}; }
+
+// ---------- MONTANTE CON VIENTO (flexo-compresión) — NCh427/2:2019 C5.2.1 ASD (20-nov) ----------
+// ΩcP/Pn + ΩbCmxMx/(Mnx·αx) ≤ 1 (C5.2.1-1) · ΩcP/Pno + ΩbMx/Mnx ≤ 1 (C5.2.1-2) · si ΩcP/Pn ≤ 0,15: ΩcP/Pn + ΩbMx/Mnx ≤ 1 (-3)
+// αx = 1 − ΩcP/PEx > 0, PEx = π²EIx/(KxLx)² · Cm = 1,0 (C5.2.1 c(2): carga transversal entre apoyos, extremos sin restricción al giro)
+// Pn = C4 completo (mín C4.1, C4.2 y tope Cintac, como montanteUsado) · Pno = C4 con Fn = Fy (local corto y distorsional) ·
+// Mnx = C3.1 (mín fluencia, volcamiento, distorsional y Cintac, como vigaUsada). Solo flexión en torno al eje fuerte (viento perpendicular al muro).
+// Combinaciones ASD NCh3171:2017 9.2.1 en el montante: (1) D · (3) D + S · (5a) D + W · (6a) D + 0,75S + 0,75W (S = máx(Lr,S,R)).
+function montanteViento({perfil, L, s, PD, PS = 0, pW, arr = 'planchas', E = 203000}) {   // L, s en m; PD, PS kN; pW kPa
+  const Lcm = L * 100, Ldeb = arr === 'planchas' ? 30 : arr === 'cadeneta' ? Lcm / 2 : Lcm;
+  const mc = montanteUsado(perfil, {KxLx: Lcm, KyLy: Ldeb, KtLt: Ldeb});
+  const vg = vigaUsada(perfil, {Lb: arr === 'planchas' ? null : Ldeb * 10, Cb: 1.0});
+  const Pn = mc.PaUsado * 1.80, Pno = Math.min(mc.Pa0 * 1.80, mc.PaC42 * 1.80, mc.PaTope != null ? mc.PaTope * 1.80 : Infinity);
+  const Mnx = vg.MaUsado * 1.67, PEx = Math.PI ** 2 * E * mc.prop.Ix * 1e4 / (L * 1000) ** 2 / 1000;   // kN
+  const w = pW * s, MW = w * L * L / 8, VW = w * L / 2;                                                   // kN/m, kN·m, kN
+  const combos = [['D', 1, 0, 0, '9.2.1 (1)'], ['D + S', 1, 1, 0, '9.2.1 (3)'], ['D + W', 1, 0, 1, '9.2.1 (5a)'], ['D + 0,75S + 0,75W', 1, 0.75, 0.75, '9.2.1 (6a)']];
+  const filas = combos.map(([nombre, fD, fS, fW, cl]) => {
+    const P = fD * PD + fS * PS, M = fW * MW, V = fW * VW, rP = 1.80 * P / Pn, rM = 1.67 * M / Mnx;
+    const ax = 1 - 1.80 * P / PEx;
+    let I, ec;
+    if (ax <= 0) { I = Infinity; ec = 'αx ≤ 0: la carga supera la de Euler'; }
+    else if (rP <= 0.15) { I = rP + rM; ec = 'C5.2.1-3'; }
+    else { const i1 = rP + 1.0 * rM / ax, i2 = 1.80 * P / Pno + rM; I = Math.max(i1, i2); ec = i1 >= i2 ? 'C5.2.1-1' : 'C5.2.1-2'; }
+    return {nombre, fuente: 'NCh3171:2017 ' + cl, P, M, V, rP, rM, ax, I, ec, okV: V <= vg.VaUsado};
+  });
+  const peor = filas.reduce((a, b) => (b.I > a.I ? b : a));
+  const flecha = 5 * w * (L * 1000) ** 4 / (384 * E * mc.prop.Ix * 1e4);                                   // mm, viento de servicio
+  return {mc, vg, Pn, Pno, Mnx, PEx, w, MW, VW, filas, peor, ok: filas.every(f => f.I <= 1 && f.okV), flecha, Cm: 1.0};
+}
+
+// ---------- VIENTO NCh432.Of71 (obligatoria hoy) — presiones sobre muros y techo de construcciones CERRADAS (20-nov) ----------
+// 9.1: presión = q·C (q básica Tabla 1, por altura y exposición). 9.2.1 a): superficies perpendiculares C = 1,2 (1,6 si la altura es
+// ≥ 5 veces el ancho medio); c) inclinadas C = 1,2·sen α. Figura 9 (cerradas): muro barlovento +0,8q, muro sotavento −0,4q,
+// faldón barlovento (1,2·sen α − 0,4)q, faldón sotavento −0,4q (positivo = presión hacia la superficie). 6.5: +20 % en gargantas,
+// cimas de cerros, promontorios y bordes de barrancos. 8.3 (aumento de tensiones 33 % con viento) NO se usa: la NCh3171 vigente
+// combina sin incrementos. Construcciones abiertas (9.2.2, Fig. 10) llevan además presión interior: no implementado.
+function vientoOf71({h = 5, expo = 'abierto', alfa = 0, esbelto = false, expuesto = false}) {
+  const q = qBasicaOf71(h, expo) * (expuesto ? 1.2 : 1), s = Math.sin(alfa * Math.PI / 180), f = esbelto ? 1.6 / 1.2 : 1;
+  return {q, muroBarlovento: 0.8 * q * f, muroSotavento: -0.4 * q * f, muroTotal: 1.2 * q * f,
+    techoBarlovento: (1.2 * s - 0.4) * q, techoSotavento: -0.4 * q,
+    nota: 'NCh432.Of71 9.2.1 y Figura 9 (construcción cerrada). Abiertas: falta la presión interior (9.2.2, Figura 10).'};
+}
+
+
+return {montanteViento, vientoOf71, montanteUsado, vigaUsada, MC: [{"nombre":"40CA085","h":40,"b":38,"c":6,"e":0.85,"P":0.83,"A":1.07,"Ix":3.1,"Wx":1.55,"ix":1.69,"Iy":2.12,"Wy":0.94,"iy":1.4,"imin":1.4},{"nombre":"60CA085","h":60,"b":38,"c":6,"e":0.85,"P":0.96,"A":1.21,"Ix":7.51,"Wx":2.56,"ix":2.49,"Iy":2.24,"Wy":0.89,"iy":1.36,"imin":1.36,"nota":"Wx: la pág. 12 dice 2,5 y la pág. 20 dice 2,56."},{"nombre":"90CA085","h":90,"b":38,"c":12,"e":0.85,"P":1.23,"A":1.57,"Ix":20.2,"Wx":4.48,"ix":3.59,"Iy":3.26,"Wy":1.27,"iy":1.44,"imin":1.44,"adm":{"Mx_kgfcm":7107,"Pmax_kgf":1586,"V_kgf":411,"P_KL250_kgf":412,"L200_cm":269}},{"nombre":"90CA10","h":90,"b":38,"c":12,"e":1,"P":1.44,"A":1.83,"Ix":23.5,"Wx":5.22,"ix":3.58,"Iy":3.78,"Wy":1.47,"iy":1.43,"imin":1.43,"adm":{"Mx_kgfcm":8406,"Pmax_kgf":1953,"V_kgf":667,"P_KL250_kgf":524,"L200_cm":268}},{"nombre":"100CA085","h":100,"b":40,"c":12,"e":0.85,"P":1.32,"A":1.69,"Ix":26.6,"Wx":5.32,"ix":3.97,"Iy":3.81,"Wy":1.39,"iy":1.5,"imin":1.5,"adm":{"Mx_kgfcm":8332,"Pmax_kgf":1614,"V_kgf":369,"P_KL250_kgf":468,"L200_cm":300}},{"nombre":"150CA085","h":150,"b":40,"c":12,"e":0.85,"P":1.64,"A":2.11,"Ix":68.8,"Wx":9.17,"ix":5.71,"Iy":4.34,"Wy":1.44,"iy":1.43,"imin":1.43,"adm":{"Mx_kgfcm":13564,"Pmax_kgf":1632,"V_kgf":243,"P_KL250_kgf":526,"L200_cm":462}},{"nombre":"150CA10","h":150,"b":40,"c":12,"e":1,"P":1.94,"A":2.47,"Ix":80.3,"Wx":10.7,"ix":5.7,"Iy":4.99,"Wy":1.67,"iy":1.42,"imin":1.42,"adm":{"Mx_kgfcm":16969,"Pmax_kgf":1997,"V_kgf":397,"P_KL250_kgf":650,"L200_cm":448}},{"nombre":"150CA16","h":150,"b":40,"c":12,"e":1.6,"P":3.06,"A":3.9,"Ix":124,"Wx":16.6,"ix":5.65,"Iy":7.5,"Wy":2.5,"iy":1.39,"imin":1.39,"adm":{"Mx_kgfcm":28005,"Pmax_kgf":4030,"V_kgf":1655,"P_KL250_kgf":1180,"L200_cm":437}},{"nombre":"200CA16","h":200,"b":40,"c":12,"e":1.6,"P":3.67,"A":4.7,"Ix":250,"Wx":25,"ix":7.3,"Iy":8.07,"Wy":2.56,"iy":1.31,"imin":1.31,"adm":{"Mx_kgfcm":42176,"Pmax_kgf":4093,"V_kgf":1228,"P_KL250_kgf":1140,"L200_cm":583},"nota":"Iy: el manual dice 8,70 en la pág. 21; con ry = 1,31 da 8,07 (se usa 8,07)."},{"nombre":"250CA16","h":250,"b":50,"c":15,"e":1.6,"P":4.64,"A":5.91,"Ix":495,"Wx":39.6,"ix":9.16,"Iy":16.3,"Wy":4.14,"iy":1.66,"imin":1.66,"adm":{"Mx_kgfcm":66392,"Pmax_kgf":4678,"V_kgf":976,"P_KL250_kgf":1880,"L200_cm":731}}]};
+})();
+/* TALLER-FIN */
+// PANELES SOLARES (22-nov-2026) — estimación de ESTUDIO de un sistema conectado a la red (Ley 20.571, net billing).
+// Rendimiento por kWp: referencia Punta Arenas (CONAF 8,2 kWp → 9.149 kWh/año ≈ 1.100; instaladores 930–1.070 para 3 kWp al norte).
+// Precios unitarios = EJEMPLO para que el total caiga en el rango publicado 2026 ($2,5–4 M instalado 3 kW): se cotizan en Punta Arenas.
+// Viento: q de la NCh432.Of71 (Tabla 1); el coeficiente sobre el panel NO está en la Of71 → valor de ejemplo, no norma.
+const SOLAR_DEF={on:false,consumo:3000,cubrir:100,Wp:550,largoP:228,anchoP:113,pesoP:28,rend:1000,autoc:60,tarifa:200,iny:83,
+  faldon:'frente',borde:30,Cp:1.5,anclajes:4,expo:'abierto',cerro:false,
+  pPanel:120000,pInvKW:200000,pEstr:45000,pCable:120000,pTablero:250000,pMO:60000,pSEC:350000,pFlete:200000};
+function solarCalc(state,res){
+  const E=Object.assign({},SOLAR_DEF,state.solar||{}); if(!E.on) return {on:false,E};
+  const warn=[], A=E.largoP*E.anchoP/1e4;                                   // m² de un panel
+  const kWpNec=E.consumo*E.cubrir/100/Math.max(1,E.rend), nNec=Math.max(1,Math.ceil(kWpNec*1000/Math.max(1,E.Wp)));
+  // cuántos paneles caben (en vertical, a lo largo de la caída, 2 cm entre paneles, «borde» libre en todo el contorno)
+  const T=res.techo; let cabe=null, filas=0, cols=0, donde='sin techo calculado: no se revisa si caben';
+  if(T&&T.plano){ cabe=Math.floor(T.m2*0.6/A); donde=`techo plano: se usa el 60 % de ${T.m2.toFixed(1).replace('.',',')} m²`; }
+  else if(T){ const pierna=E.faldon==='fondo'?T.piernaB:T.piernaF;
+    // se prueban los paneles parados (largo a lo largo de la caída) y acostados; se queda la posición que entra más
+    const pos=[[E.largoP,E.anchoP,'parados'],[E.anchoP,E.largoP,'acostados']].map(([enCaida,enLargo,nom])=>{
+      const f=Math.max(0,Math.floor((pierna-2*E.borde+2)/(enCaida+2))), c=Math.max(0,Math.floor((T.largoC-2*E.borde+2)/(enLargo+2))); return {f,c,n:f*c,nom}; });
+    const m=pos[1].n>pos[0].n?pos[1]:pos[0]; filas=m.f; cols=m.c; cabe=m.n;
+    donde=`faldón ${E.faldon==='fondo'?'del fondo':'del frente'}: ${fm(pierna)} de caída × ${fm(T.largoC)} de largo → paneles ${m.nom}, ${filas} fila${filas===1?'':'s'} × ${cols}`; }
+  const n=cabe!==null?Math.min(nNec,cabe):nNec;
+  if(cabe!==null&&cabe<nNec) warn.push(['warn',`Paneles solares: se necesitan ${nNec} y en el techo caben ${cabe}. Con ${n} se cubre cerca del ${Math.round(n/nNec*E.cubrir)} % del consumo.`]);
+  const kWp=n*E.Wp/1000, gen=kWp*E.rend, kWinv=Math.max(1,Math.ceil(kWp/1.15-1e-9));
+  const autoKWh=Math.min(gen*E.autoc/100,E.consumo), inyKWh=Math.max(0,gen-autoKWh), ahorro=autoKWh*E.tarifa+inyKWh*E.iny;
+  const items=[
+    ['Panel solar de '+E.Wp+' W',n,'unid.',E.pPanel],
+    ['Inversor on-grid de '+kWinv+' kW',1,'unid.',kWinv*E.pInvKW],
+    ['Estructura de aluminio (rieles, ganchos al techo, grapas)',n,'por panel',E.pEstr],
+    ['Cable solar 4–6 mm², conectores MC4 y canalización',1,'global',E.pCable],
+    ['Tablero con protecciones CC y CA, y puesta a tierra',1,'global',E.pTablero],
+    ['Mano de obra de montaje',n,'por panel',E.pMO],
+    ['Instalador eléctrico autorizado SEC (planos, declaración TE4)',1,'global',E.pSEC],
+    ['Flete a Punta Arenas',1,'global',E.pFlete],
+    ['Medidor bidireccional (lo cambia Edelmag)',1,'unid.',0]].map(([d,c,u,v])=>({d,c,u,v,t:c*v}));
+  const total=items.reduce((s,x)=>s+x.t,0), retorno=ahorro>0?total/ahorro:Infinity;
+  // viento sobre el panel (succión) y peso que suma al techo
+  const h=((state.p&&state.p.H)||240)/100+(T&&!T.plano?T.h/100:0);
+  const q=typeof TALLER!=='undefined'?TALLER.vientoOf71({h,expo:E.expo,expuesto:E.cerro}).q:null;
+  const pesoKN=E.pesoP*9.81/1000, F=q!==null?E.Cp*q*A:null, neta=F!==null?F-0.6*pesoKN:null;          // ASD 0,6D + W (NCh3171)
+  const porAnclaje=neta!==null?neta/Math.max(1,E.anclajes):null, pesoTecho=(E.pesoP/A+3)*9.81/1000;      // kPa (3 kg/m² de estructura, ejemplo)
+  return {on:true,E,kWpNec,nNec,cabe,filas,cols,donde,n,kWp,gen,kWinv,autoKWh,inyKWh,ahorro,items,total,retorno,h,q,A,F,neta,porAnclaje,pesoTecho,warn};
+}
 
 /* Cubicador Metalcon · motor «planta → muros».
    Con solo el dibujo de la planta (contorno, ejes de los tabiques interiores, vanos y para qué es cada recinto)
@@ -1674,7 +2359,7 @@ function plantaAEstado(pl, p) {
     r.x0 = Math.min(r.x0, xs[i]); r.x1 = Math.max(r.x1, xs[i + 1]); r.y0 = Math.min(r.y0, ys[j]); r.y1 = Math.max(r.y1, ys[j + 1]);
     r.area += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]); });
   const regionDe = (x, y) => { for (let i = 0; i < xs.length - 1; i++) if (x >= xs[i] && x <= xs[i + 1]) for (let j = 0; j < ys.length - 1; j++) if (y >= ys[j] && y <= ys[j + 1] && reg[i + ',' + j] !== undefined) return regiones[reg[i + ',' + j]]; return null; };
-  (pl.recintos || []).forEach(rc => { const r = regionDe(rc.x, rc.y); if (r) { r.nombre = rc.nombre; r.tipo = rc.tipo; if (rc.sinCielo) r.sinCielo = true; } else avisos.push(`El recinto «${rc.nombre}» no cae dentro de ninguna habitación.`); });
+  (pl.recintos || []).forEach(rc => { const r = regionDe(rc.x, rc.y); if (r) { r.nombre = rc.nombre; r.tipo = rc.tipo; if (rc.sinCielo) r.sinCielo = true; if (rc.forro) r.forro = rc.forro; } else avisos.push(`El recinto «${rc.nombre}» no cae dentro de ninguna habitación.`); });
   regiones.forEach((r, i) => { if (!r.nombre) r.nombre = 'Recinto ' + (i + 1); });
 
   // ---- forro de cada cara según el recinto que mira ----
@@ -1682,7 +2367,7 @@ function plantaAEstado(pl, p) {
   const matEn = (x, y) => {
     if (pl.forroBase === 'ninguno') return 'ninguno';   // sin forro interior (Cristian, casa 82 m² (L))
     if ((pl.zonas || []).some(z => humedo(z.tipo) && x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) return 'internit';
-    const r = regionDe(x, y); return r && humedo(r.tipo) ? 'internit' : (pl.forroBase || 'terciado');
+    const r = regionDe(x, y); return r && humedo(r.tipo) ? 'internit' : ((r && r.forro) || pl.forroBase || 'terciado');   // 23-nov: forro por recinto
   };
   const tramos = (a0, a1, ts) => { const r = []; let q = a0; ts.slice().sort((u, v) => u.x - v.x).forEach(t => { r.push([q, t.x]); q = t.x + t.w; }); r.push([q, a1]); return r; };
   // punto dentro del recinto, 1 cm hacia adentro de la cara del muro perimetral k, a la distancia s del inicio
@@ -1746,6 +2431,28 @@ const m2cm=v=>{const n=num(v);return isNaN(n)?NaN:Math.round(n*1000)/10};
 const $=s=>document.querySelector(s);
 let S=null;   // estado calculado (muros, tabiques, cielos, techo) del trabajo abierto
 /* ---------- resultados ---------- */
+// tarjeta de la revisión estructural (la usan la página y la app)
+function p_puntal(){ try{ return (typeof S!=='undefined'&&S.p&&S.p.puntal)||30; }catch(e){ return 30; } }
+function revisionHTML(V){
+  if(!V) return '<p class="mini">Revisión estructural no disponible.</p>';
+  const E=V.E, sel=(k,ops)=>`<select onchange="revEstr('${k}',this.value)">${ops.map(([v,t])=>`<option value="${v}"${String(E[k])===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
+  const num=(k,st)=>`<input type="number" step="${st}" value="${E[k]}" style="width:5.5em" onchange="revEstr('${k}',parseFloat(this.value)||0)">`;
+  let h=`<div class="row" style="flex-wrap:wrap;gap:8px 14px;margin-bottom:8px;font-size:13px">
+    <label class="chk"><input type="checkbox"${E.on?' checked':''} onchange="revEstr('on',this.checked)">revisar</label>
+    <label>Peso techo D ${num('D',0.05)} kPa</label><label>Nieve S ${num('S',0.05)} kPa</label>
+    <label>Exposición ${sel('expo',[['abierto','campo abierto / mar'],['ciudad','ciudad']])}</label>
+    <label class="chk"><input type="checkbox"${E.cerro?' checked':''} onchange="revEstr('cerro',this.checked)">cima o borde de barranco (+20 %)</label>
+    <label>Espesor C 90 ${sel('esp',[['0.85','0,85 mm'],['1','1,0 mm']])}</label></div>`;
+  if(!V.on) return h+'<p class="mini">Revisión apagada.</p>';
+  h+=`<table class="t"><tr><th style="text-align:left">Muro</th><th>Perfil</th><th>Alto</th><th>Techo que llega</th><th>Viento</th><th>Peor pie derecho</th><th>Ancho que carga</th><th>Uso</th></tr>`+
+    V.filas.map(f=>`<tr><td style="text-align:left">${esc(f.nombre)}</td><td>${f.perfil}</td><td>${fm(f.H)}</td><td>${f.carga?(f.anchoT.toFixed(2).replace('.',',')+' m'):'—'}</td><td>${f.pW?f.pW.toFixed(2).replace('.',',')+' kPa':'—'}</td><td>${fm(f.x)}${f.n>1?' ('+f.n+' juntos)':''}</td><td>${(f.trib*100).toFixed(0)} cm</td><td style="font-weight:700;color:${f.I>1?'var(--bad,#c0392b)':f.I>0.9?'#b7791f':'#2e7d32'}">${isFinite(f.I)?Math.round(f.I*100)+' %':'∞'}</td></tr>`).join('')+'</table>';
+  if(V.dint&&V.dint.length) h+=`<h3 style="margin:12px 0 4px;font-size:15px">Dinteles de los muros que reciben techo</h3><table class="t"><tr><th style="text-align:left">Muro</th><th>Vano</th><th>Dintel</th><th>Carga</th><th>M / admisible</th><th>Flecha</th><th>Manda</th><th>Uso</th></tr>`+
+    V.dint.map(d=>`<tr><td style="text-align:left">${esc(d.muro)}</td><td>${fm(d.w)} en ${fm(d.x)}</td><td>${d.tipo} ${d.perfil}</td><td>${d.wq.toFixed(2).replace('.',',')} kN/m</td><td>${d.M.toFixed(2).replace('.',',')} / ${d.Ma.toFixed(2).replace('.',',')} kN·m</td><td>${d.fl.toFixed(1).replace('.',',')} de ${d.flAdm.toFixed(1).replace('.',',')} mm</td><td>${d.manda}</td><td style="font-weight:700;color:${d.I>1?'var(--bad,#c0392b)':d.I>0.9?'#b7791f':'#2e7d32'}">${Math.round(d.I*100)} %</td></tr>`).join('')+'</table>'+
+    `<p class="mini">Dintel: viga simplemente apoyada sobre las jambas, carga del techo (D+S) repartida, flecha L/360. C con el alma vertical y el ala de arriba sujeta por los puntales cada ${p_puntal()} cm; el cajón se cuenta como 2 C (las U no se suman, conservador). Capacidad con la NCh427/2 (fluencia, volcamiento, distorsional) y tope Cintac. No revisa el viento lateral sobre el dintel.</p>`;
+  h+=`<p class="mini" style="margin-top:8px">Pies derechos a carga + viento con la NCh427/2:2019 (C4, C3.1 y C5.2.1, montantes con planchas en las dos caras) y combinaciones NCh3171:2017. Viento NCh432.Of71 (construcción cerrada, muro a barlovento 0,8q${V.qOf71?', q = '+V.qOf71.toFixed(2).replace('.',',')+' kPa':''}). Cada pie derecho carga hasta la mitad de sus vecinos: junto a un vano carga medio vano. El techo llega a los muros que corren a lo largo de la casa. <b>Es una revisión de estudio, no reemplaza al calculista:</b> no revisa uniones a la solera, anclajes, entrepisos (casas de 2 niveles) ni el viento lateral sobre los dinteles. Mismo motor que el Taller de Estructuras.</p>`;
+  return h;
+}
+
 function svgWall(r,fl,p){
   const AH=r.AH||{var:false,at:()=>p.H,max:p.H}, L=r.L, H=AH.var?AH.max:p.H, Y=y=>H-y, pad=12;
   let g='';
@@ -2160,6 +2867,37 @@ function cerchaArmadoHTML(T){
     ${cerUnionesHTML(T,G)}</div>`;
 }
 function agrupar(xs){ const m=new Map(); xs.forEach(x=>m.set(fm(x),(m.get(fm(x))||0)+1)); return [...m].map(([k,n])=>n>1?`${k} × ${n}`:k).join(' · '); }
+// tarjeta de paneles solares (la usan la página y la app)
+function solarHTML(V){
+  if(!V) return '<p class="mini">Módulo solar no disponible.</p>';
+  const E=V.E, $$=(x,d=0)=>Number(x).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d}), cl=x=>'$'+$$(Math.round(x));
+  const num=(k,t,st,u)=>`<label>${t} <input type="number" step="${st}" value="${E[k]}" style="width:6.5em" onchange="revSolar('${k}',parseFloat(this.value)||0)">${u?' '+u:''}</label>`;
+  const sel=(k,t,ops)=>`<label>${t} <select onchange="revSolar('${k}',this.value)">${ops.map(([v,x])=>`<option value="${v}"${String(E[k])===String(v)?' selected':''}>${x}</option>`).join('')}</select></label>`;
+  const fila='display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:8px;font-size:13px';
+  let h=`<div style="${fila}"><label class="chk"><input type="checkbox"${E.on?' checked':''} onchange="revSolar('on',this.checked)">calcular paneles solares</label></div>`;
+  if(!V.on) return h+'<p class="mini">Activa la casilla para estimar un sistema solar conectado a la red: cuántos paneles, si caben en el techo, materiales, valor y en cuántos años se paga.</p>';
+  h+=`<div style="${fila}">${num('consumo','Consumo anual',100,'kWh')}${num('cubrir','Cubrir',5,'%')}${num('rend','Genera',10,'kWh por kWp al año')}${num('autoc','Se consume en el momento',5,'%')}${num('tarifa','Precio de la luz',1,'$/kWh')}${num('iny','Pago por inyectar',1,'$/kWh')}</div>
+  <div style="${fila}">${num('Wp','Panel',10,'W')}${num('largoP','Largo',1,'cm')}${num('anchoP','Ancho',1,'cm')}${num('pesoP','Peso',1,'kg')}${sel('faldon','Faldón que mira al norte',[['frente','el del frente'],['fondo','el del fondo']])}${num('borde','Borde libre',5,'cm')}</div>
+  <div style="${fila}">${sel('expo','Exposición',[['abierto','campo abierto / mar'],['ciudad','ciudad']])}<label class="chk"><input type="checkbox"${E.cerro?' checked':''} onchange="revSolar('cerro',this.checked)">cima o borde de barranco (+20 %)</label>${num('Cp','Coef. de succión',0.1,'')}${num('anclajes','Anclajes por panel',1,'')}</div>
+  <details style="margin-bottom:8px"><summary style="font-size:13px">Precios unitarios (de ejemplo: cotizar en Punta Arenas)</summary><div style="${fila};margin-top:6px">${num('pPanel','Panel',1000,'$')}${num('pInvKW','Inversor por kW',1000,'$')}${num('pEstr','Estructura por panel',1000,'$')}${num('pCable','Cables y MC4',1000,'$')}${num('pTablero','Tablero y tierra',1000,'$')}${num('pMO','Montaje por panel',1000,'$')}${num('pSEC','Instalador SEC',1000,'$')}${num('pFlete','Flete',1000,'$')}</div></details>`;
+  const tile=(a,b,c)=>`<div style="flex:1 1 150px;padding:8px 10px;border-radius:10px;background:var(--panel2,#f3f4f6)"><div style="font-size:20px;font-weight:700${c?';color:'+c:''}">${a}</div><div class="mini">${b}</div></div>`;
+  h+=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">
+    ${tile($$(V.n)+' paneles',`${$$(V.kWp,2)} kWp · se necesitaban ${$$(V.nNec)} (${$$(V.kWpNec,2)} kWp)`,V.cabe!==null&&V.cabe<V.nNec?'#b7791f':'')}
+    ${tile($$(V.gen)+' kWh/año',`generación estimada · ${$$(V.gen/12)} kWh al mes en promedio (poco en invierno, mucho en verano)`)}
+    ${tile(cl(V.total),'valor estimado con precios de ejemplo')}
+    ${tile(cl(V.ahorro)+'/año',`ahorro estimado · se paga en ${isFinite(V.retorno)?$$(V.retorno,1)+' años':'—'}`)}</div>
+  <p class="mini" style="margin:0 0 8px">¿Caben? ${esc(V.donde)}${V.cabe!==null?` · caben <b>${V.cabe}</b>`:''}.</p>
+  <table class="t"><tr><th style="text-align:left">Material o partida</th><th>Cant.</th><th>Unidad</th><th>Valor unit.</th><th>Total</th></tr>`+
+    V.items.map(x=>`<tr><td style="text-align:left">${esc(x.d)}</td><td>${$$(x.c)}</td><td>${x.u}</td><td>${x.v?cl(x.v):'—'}</td><td>${x.v?cl(x.t):'según Edelmag'}</td></tr>`).join('')+
+    `<tr><td style="text-align:left"><b>Total estimado</b></td><td></td><td></td><td></td><td><b>${cl(V.total)}</b></td></tr></table>`;
+  if(V.q!==null) h+=`<p class="mini" style="margin-top:8px"><b>Viento sobre cada panel:</b> q = ${$$(V.q,2)} kPa (NCh432.Of71, altura ${$$(V.h,1)} m) × coef. ${$$(E.Cp,1)} × ${$$(V.A,2)} m² = <b>${$$(V.F,2)} kN</b> de succión; menos 0,6 × peso → <b>${$$(V.porAnclaje,2)} kN por anclaje</b> (${E.anclajes} por panel), unos ${$$(V.porAnclaje*1000/9.81)} kg que cada gancho debe aguantar hacia arriba, atornillado a la estructura del techo (no solo a la cubierta). El coeficiente ${$$(E.Cp,1)} es <b style="color:#b7791f">ejemplo, no norma</b>: la Of71 no trae coeficientes para paneles. Peso extra sobre el techo ≈ <b>${$$(V.pesoTecho,2)} kPa</b>: súmalo al «Peso techo D» de la revisión estructural.</p>`;
+  h+=`<p class="mini"><b>Es una estimación de estudio, no una cotización.</b> El rendimiento por kWp es referencia para Punta Arenas (sistema CONAF de 8,2 kWp ≈ 1.100 kWh/kWp al año; instaladores 930–1.070). Los precios unitarios son de ejemplo para que un sistema de 3 kW quede en el rango publicado en 2026 ($2,5 a 4 millones instalado): pide 2 o 3 cotizaciones en Punta Arenas. El precio de la luz sale de tu boleta de Edelmag; el pago por inyectar (${cl(E.iny)}/kWh) lo publica un instalador y no está verificado. Conexión a la red: Ley 20.571 (net billing); la declara un <b>instalador eléctrico autorizado SEC</b> con el TE4 y después se avisa a Edelmag, que cambia el medidor. Sin baterías: si se corta la luz, el inversor se apaga.</p>`;
+  return h;
+}
+function revEstr(k,v){ S.estr=Object.assign({},ESTR_DEF,S.estr||{}); S.estr[k]=(k==='esp'?parseFloat(v):v); save(); render(); }
+window.revEstr=revEstr;   // los controles de la tarjeta llaman desde el HTML (el script está envuelto)
+function revSolar(k,v){ S.solar=Object.assign({},SOLAR_DEF,S.solar||{}); S.solar[k]=v; save(); render(); }
+window.revSolar=revSolar;
 
 
 /* ---------- modo de la app ---------- */
@@ -2193,6 +2931,9 @@ const KAR={"id":"ejemplo-remodelacion","nombre":"Casa de ejemplo 86 m² · Idea 
 if(KAR&&!D.kar0511){ if(!D.trabajos.some(t=>t.id===KAR.id)) D.trabajos.push(JSON.parse(JSON.stringify(KAR))); D.kar0511=true; guardar(); }
 const DRA={"id":"salon-eventos-ejemplo","nombre":"Salón de eventos 8 × 12,5 (Metalcon)","fecha":"2026-11-05","planta":{"ancho":1250,"fondo":800,"forroBase":"volcanita","intExt":[],"alturas":{"A":{"hS":390,"hE":390},"B":{"hS":390,"hE":310},"C":{"hS":310,"hE":310},"D":{"hS":310,"hE":390}},"tabiques":[{"nombre":"Salón / servicios","perfil":90,"o":"v","eje":950,"desde":0,"hasta":800},{"nombre":"Cocina / baño mujeres","perfil":90,"o":"h","eje":370,"desde":950,"hasta":1250},{"nombre":"Baño mujeres / baño hombres","perfil":90,"o":"h","eje":585,"desde":950,"hasta":1250}],"sobretabiques":[{"nombre":"Pretil norte (lado alto)","largo":1250,"alto":130,"apoyo":"cercha","exterior":true,"forro":{"A0":"ninguno","B":"ninguno"}},{"nombre":"Pretil sur (lado bajo)","largo":1250,"alto":210,"apoyo":"cercha","exterior":true,"forro":{"A0":"ninguno","B":"ninguno"}},{"nombre":"Pretil oriente (alto promedio)","largo":800,"alto":170,"apoyo":"cercha","exterior":true,"forro":{"A0":"ninguno","B":"ninguno"}},{"nombre":"Pretil poniente (alto promedio)","largo":800,"alto":170,"apoyo":"cercha","exterior":true,"forro":{"A0":"ninguno","B":"ninguno"}}],"vanos":[{"muro":"A","tipo":"ventana","desde":90,"ancho":50,"alto":190,"cab":220},{"muro":"A","tipo":"ventana","desde":260,"ancho":50,"alto":190,"cab":220},{"muro":"A","tipo":"ventana","desde":430,"ancho":50,"alto":190,"cab":220},{"muro":"A","tipo":"ventana","desde":600,"ancho":50,"alto":190,"cab":220},{"muro":"A","tipo":"ventana","desde":770,"ancho":50,"alto":190,"cab":220},{"muro":"C","tipo":"ventana","desde":340,"ancho":50,"alto":190,"cab":220},{"muro":"C","tipo":"ventana","desde":470,"ancho":50,"alto":190,"cab":220},{"muro":"C","tipo":"puerta","desde":615,"ancho":160,"alto":210},{"muro":"C","tipo":"ventana","desde":940,"ancho":50,"alto":190,"cab":220},{"muro":"C","tipo":"ventana","desde":1110,"ancho":50,"alto":190,"cab":220},{"muro":"D","tipo":"puerta","desde":350,"ancho":100,"alto":210},{"muro":"T0","tipo":"puerta","desde":250,"ancho":90,"alto":205},{"muro":"T0","tipo":"puerta","desde":470,"ancho":80,"alto":205},{"muro":"T0","tipo":"puerta","desde":680,"ancho":80,"alto":205}],"recintos":[{"nombre":"Salón","tipo":"living","x":475,"y":400,"sinCielo":true},{"nombre":"Cocina","tipo":"living","x":1100,"y":185},{"nombre":"Baño mujeres","tipo":"baño","x":1100,"y":478},{"nombre":"Baño hombres","tipo":"baño","x":1100,"y":692}],"zonas":[{"tipo":"cocina","x0":950,"y0":0,"x1":1250,"y1":370}],"techo":{"on":false},"base":{"on":true,"tipo":"radier","espLosa":10,"cimAncho":40,"cimProf":60,"sobreAlto":10,"perdida":0,"emplantillado":5,"mlVigas":0,"fundCentral":false,"perno":"expansion"}},"p":{"H":250}};
 if(DRA&&!D.dra0511){ if(!D.trabajos.some(t=>t.id===DRA.id)) D.trabajos.push(JSON.parse(JSON.stringify(DRA))); D.dra0511=true; guardar(); }
+// 28-nov: casa 6 × 9 de Puerto Natales en dos versiones (fierro con pollos y radier); se agregan una sola vez
+const NAT=[{"id":"natales-6x9-fierro","nombre":"Casa 6 × 9 Natales · base fierro y pollos (+1,00)","fecha":"2026-11-28","planta":{"ancho":900,"fondo":600,"forroBase":"terciado","intExt":["A","D"],"tabiques":[{"nombre":"Dormitorios / estar","perfil":90,"o":"v","eje":300,"desde":0,"hasta":600},{"nombre":"Entre dormitorios","perfil":90,"o":"h","eje":300,"desde":0,"hasta":300},{"nombre":"Baño / estar","perfil":90,"o":"h","eje":200,"desde":300,"hasta":500},{"nombre":"Baño / estar (corto)","perfil":90,"o":"v","eje":500,"desde":0,"hasta":200}],"vanos":[{"muro":"D","tipo":"ventana","desde":90,"ancho":120,"alto":100},{"muro":"D","tipo":"ventana","desde":390,"ancho":120,"alto":100},{"muro":"A","tipo":"ventana","desde":370,"ancho":60,"alto":60},{"muro":"C","tipo":"ventana","desde":360,"ancho":80,"alto":50},{"muro":"B","tipo":"ventana","desde":60,"ancho":120,"alto":100},{"muro":"B","tipo":"puerta","desde":270,"ancho":90,"alto":205},{"muro":"B","tipo":"ventana","desde":420,"ancho":120,"alto":100},{"muro":"T0","tipo":"puerta","desde":205,"ancho":75,"alto":205},{"muro":"T0","tipo":"puerta","desde":320,"ancho":75,"alto":205},{"muro":"T2","tipo":"puerta","desde":120,"ancho":70,"alto":205}],"recintos":[{"nombre":"Dormitorio 1","tipo":"dormitorio","x":150,"y":150},{"nombre":"Dormitorio 2","tipo":"dormitorio","x":150,"y":450},{"nombre":"Baño","tipo":"baño","x":400,"y":100},{"nombre":"Estar - comedor - cocina","tipo":"living","x":650,"y":400}],"zonas":[{"tipo":"cocina","x0":300,"y0":330,"x1":450,"y1":600}],"techo":{"on":true,"luz":600,"largo":900,"sep":100,"alto":120,"alero":40,"aleroAtras":40,"aleroLat":100,"apoyo":0,"webs":90,"cost":55,"trasl":40,"panos":5},"base":{"altoAtras":100,"altoFrente":100,"dirPiso":"corto","entramado":"metalcon","perfilPiso":90}},"p":{}},{"id":"natales-6x9-radier","nombre":"Casa 6 × 9 Natales · radier","fecha":"2026-11-28","planta":{"ancho":900,"fondo":600,"forroBase":"terciado","intExt":["A","D"],"tabiques":[{"nombre":"Dormitorios / estar","perfil":90,"o":"v","eje":300,"desde":0,"hasta":600},{"nombre":"Entre dormitorios","perfil":90,"o":"h","eje":300,"desde":0,"hasta":300},{"nombre":"Baño / estar","perfil":90,"o":"h","eje":200,"desde":300,"hasta":500},{"nombre":"Baño / estar (corto)","perfil":90,"o":"v","eje":500,"desde":0,"hasta":200}],"vanos":[{"muro":"D","tipo":"ventana","desde":90,"ancho":120,"alto":100},{"muro":"D","tipo":"ventana","desde":390,"ancho":120,"alto":100},{"muro":"A","tipo":"ventana","desde":370,"ancho":60,"alto":60},{"muro":"C","tipo":"ventana","desde":360,"ancho":80,"alto":50},{"muro":"B","tipo":"ventana","desde":60,"ancho":120,"alto":100},{"muro":"B","tipo":"puerta","desde":270,"ancho":90,"alto":205},{"muro":"B","tipo":"ventana","desde":420,"ancho":120,"alto":100},{"muro":"T0","tipo":"puerta","desde":205,"ancho":75,"alto":205},{"muro":"T0","tipo":"puerta","desde":320,"ancho":75,"alto":205},{"muro":"T2","tipo":"puerta","desde":120,"ancho":70,"alto":205}],"recintos":[{"nombre":"Dormitorio 1","tipo":"dormitorio","x":150,"y":150},{"nombre":"Dormitorio 2","tipo":"dormitorio","x":150,"y":450},{"nombre":"Baño","tipo":"baño","x":400,"y":100},{"nombre":"Estar - comedor - cocina","tipo":"living","x":650,"y":400}],"zonas":[{"tipo":"cocina","x0":300,"y0":330,"x1":450,"y1":600}],"techo":{"on":true,"luz":600,"largo":900,"sep":100,"alto":120,"alero":40,"aleroAtras":40,"aleroLat":100,"apoyo":0,"webs":90,"cost":55,"trasl":40,"panos":5},"base":{"on":true,"tipo":"radier","espLosa":10,"cimAncho":30,"cimProf":40,"sobreAlto":10,"perdida":5,"emplantillado":5,"mlVigas":0,"fundCentral":false,"perno":"expansion"}},"p":{}}];
+if(NAT&&NAT.length&&!D.nat2811b){ NAT.forEach(c=>{ const i=D.trabajos.findIndex(t=>t.id===c.id); if(i>=0) D.trabajos[i]=JSON.parse(JSON.stringify(c)); else D.trabajos.push(JSON.parse(JSON.stringify(c))); }); D.nat2811=true; D.nat2811b=true; guardar(); }   // 2811b: tabiques en formato o/eje
 // v0.20 (revisor): en el ejemplo ya guardado, la 5ª ventana del muro sur (E) va a 6,93 (lámina L7), el sobretabique de las
 // ventanas altas es exterior y la OSB baja 5 cm bajo la solera (EETT III.6.2)
 D.trabajos.forEach(t=>{ if(t.id!=='ejemplo-varias-esquinas'||t.fix1710b) return; (t.planta.vanos||[]).forEach(v=>{ if(v.muro==='E'&&v.desde===705) v.desde=693; });
@@ -2334,7 +3075,7 @@ function pintarForms(){ pintarPasos();
   $('#f-tabiques').innerHTML=pl.tabiques.map((t,i)=>`<div class="item">${TXT(`planta.tabiques.${i}.nombre`,t.nombre,'Nombre')}${SEL(`planta.tabiques.${i}.perfil`,t.perfil,'Perfil',[[90,'C 90'],[60,'C 60'],[40,'C 40']])}${SEL(`planta.tabiques.${i}.o`,t.o,'Dirección',[['h','horizontal (←→)'],['v','vertical (↑↓)']])}${F(`planta.tabiques.${i}.eje`,t.eje,t.o==='h'?'Eje a (m) del fondo':'Eje a (m) de la izquierda')}${F(`planta.tabiques.${i}.desde`,t.desde,'Desde (m)')}${F(`planta.tabiques.${i}.hasta`,t.hasta,'Hasta (m)')}<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-fijo="${i}"${t.fijo?' checked':''} style="margin:0">no mover</label><button class="x" data-del="planta.tabiques.${i}" title="Quitar">✕</button></div>`).join('')||'<p class="mini">Sin tabiques interiores.</p>';
   const muros=[...(VAR?LET.map(k=>[k,'Muro '+k]):[...(pl.recorte&&pl.recorte.esquina?[['E','E · entrante'],['F','F · entrante']]:[]),['A','A · fondo'],['B','B · derecha'],['C','C · frente'],['D','D · izquierda']]),...pl.tabiques.map((t,i)=>['T'+i,t.nombre]),...SB.map((t,i)=>['S'+i,t.nombre||('Sobretabique '+(i+1))])];
   $('#f-vanos').innerHTML=pl.vanos.map((v,i)=>`<div class="item">${SEL(`planta.vanos.${i}.muro`,v.muro,'Muro',muros)}${SEL(`planta.vanos.${i}.tipo`,v.tipo,'Tipo',[['ventana','Ventana'],['puerta','Puerta']])}${F(`planta.vanos.${i}.desde`,v.desde,'Desde (m)')}${F(`planta.vanos.${i}.ancho`,v.ancho,'Ancho')}${F(`planta.vanos.${i}.alto`,v.alto,'Alto')}${v.tipo==='ventana'?F(`planta.vanos.${i}.cab`,v.cab||PJ().winHead,'Dintel a (desde el piso)'):''}<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-fijov="${i}"${v.fijo?' checked':''} style="margin:0">no mover</label><button class="x" data-del="planta.vanos.${i}" title="Quitar">✕</button></div>`).join('')||'<p class="mini">Sin vanos.</p>';
-  $('#f-recintos').innerHTML=pl.recintos.map((r,i)=>`<div class="item">${TXT(`planta.recintos.${i}.nombre`,r.nombre,'Nombre')}${SEL(`planta.recintos.${i}.tipo`,r.tipo,'Tipo',[['dormitorio','Dormitorio'],['baño','Baño'],['cocina','Cocina'],['living','Living / comedor'],['otro','Otro']])}${F(`planta.recintos.${i}.x`,r.x,'x (m)')}${F(`planta.recintos.${i}.y`,r.y,'y (m)')}<button class="x" data-del="planta.recintos.${i}" title="Quitar">✕</button></div>`).join('');
+  $('#f-recintos').innerHTML=pl.recintos.map((r,i)=>`<div class="item">${TXT(`planta.recintos.${i}.nombre`,r.nombre,'Nombre')}${SEL(`planta.recintos.${i}.tipo`,r.tipo,'Tipo',[['dormitorio','Dormitorio'],['baño','Baño'],['cocina','Cocina'],['living','Living / comedor'],['otro','Otro']])}${(r.tipo==='baño'||r.tipo==='cocina')?'':SEL(`planta.recintos.${i}.forro`,r.forro||'','Forro',[['','El de la obra'],['terciado','Terciado ranurado'],['volcanita','Volcanita'],['internit','Internit']])}${F(`planta.recintos.${i}.x`,r.x,'x (m)')}${F(`planta.recintos.${i}.y`,r.y,'y (m)')}<button class="x" data-del="planta.recintos.${i}" title="Quitar">✕</button></div>`).join('');
   $('#f-zonas').innerHTML=(pl.zonas||[]).map((z,i)=>`<div class="item">${SEL(`planta.zonas.${i}.tipo`,z.tipo,'Tipo',[['cocina','Cocina'],['baño','Baño']])}${F(`planta.zonas.${i}.x0`,z.x0,'x desde')}${F(`planta.zonas.${i}.x1`,z.x1,'x hasta')}${F(`planta.zonas.${i}.y0`,z.y0,'y desde')}${F(`planta.zonas.${i}.y1`,z.y1,'y hasta')}<button class="x" data-del="planta.zonas.${i}" title="Quitar">✕</button></div>`).join('')||'<p class="mini">Sin zonas.</p>';
   const T=pl.techo; const PLN=T.plano&&T.plano.on, tipoTecho=T.on===false?'no':(PLN?'plano':(T.caidas||''));
   $('#f-techo').innerHTML=`<label class="f" style="flex:1 1 100%">Techo<select data-techo-tipo>${[['','Elegir…'],['no','Sin techo: solo tabiquería'],['frente','Dos aguas · caen hacia el frente (C) y el fondo (A)'],['costados','Dos aguas · caen hacia los costados (B y D)'],['plano','Las cerchas vienen en el plano (varias aguas, limahoyas)']].map(([v,n])=>`<option value="${v}"${tipoTecho===v?' selected':''}>${n}</option>`).join('')}</select></label>`+
@@ -2354,7 +3095,9 @@ function pintarForms(){ pintarPasos();
     [['vanoMax','Transversales 100×100: vano máx. (según peso y distribución)',500],['altoAtras','Altura piso atrás',30],['altoFrente','Altura piso frente',150],['enterrado','Fierro enterrado',50],['profPollo','Profundidad pollo',60],['ladoMin','Base mínima pollo',40],['sepAtras','Pollos atrás cada',200],['sepCentro','Bajo apoyo cada',150],['sepAdelante','Adelante cada',150],['sepCruces','Travesaños 50×50 cada',150]].map(([k,l,d])=>F('planta.base.'+k,B[k]??d,l)).join('')+
     `<label class="f">Suelo aguanta (kg/cm²)<input type="text" class="n" data-p="planta.base.suelo" data-t="c" inputmode="decimal" value="${String(B.suelo??1).replace('.',',')}"></label>`+
     `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-base-chk="humedo"${B.humedo?' checked':''} style="margin:0">terreno húmedo (diagonales 100×100)</label>`+
-    `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-base-chk="columnaFrente"${B.columnaFrente?' checked':''} style="margin:0">fierro corrido hasta 2,40 en el frente</label>`));
+    `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-base-chk="columnaFrente"${B.columnaFrente?' checked':''} style="margin:0">fierro corrido hasta 2,40 en el frente</label>`+
+    `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-base-chk="todo100"${B.todo100?' checked':''} style="margin:0">todas las filas en 100×100</label>`+
+    `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-base-chk="sacoPorPollo"${B.sacoPorPollo?' checked':''} style="margin:0">1 saco de cemento por agujero</label>`));
   const p=PJ(); $('#params').innerHTML=PARAMS.map(([k,l])=>`<label class="f" style="flex:1 1 130px">${l} (cm)<input type="text" class="n" data-p="p.${k}" data-t="c" inputmode="decimal" value="${String(p[k]).replace('.',',')}"></label>`).join('');
   pintarModos();
 }
@@ -2537,12 +3280,16 @@ function pintarPlano(R,info){
 $('#plano').addEventListener('click',e=>{ if(modo.tipo!=='rec') return; const svg=$('#svg-plano'); if(!svg) return; const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(svg.getScreenCTM().inverse());
   const r=J().planta.recintos[modo.i]; if(!r) return; r.x=Math.round(q.x); r.y=Math.round(q.y); guardar(); modo={tipo:'ver',i:0}; pintarForms(); $('#ayuda-planta').textContent='Recinto ubicado.'; calcularLuego(); });
 
+function revEstr(k,v){ const j=J(); j.estr=Object.assign({},ESTR_DEF,j.estr||{}); j.estr[k]=(k==='esp'?parseFloat(v):v); guardar(); calcularLuego(); }
+window.revEstr=revEstr;   // los controles de la tarjeta llaman desde el HTML (el script está envuelto)
+function revSolar(k,v){ const j=J(); j.solar=Object.assign({},SOLAR_DEF,j.solar||{}); j.solar[k]=v; guardar(); calcularLuego(); }
+window.revSolar=revSolar;
 /* ---------- cálculo y pantallas de resultados ---------- */
 let reloj=0; function calcularLuego(){ clearTimeout(reloj); reloj=setTimeout(calcularYMostrar,120); }
 function calcularYMostrar(){
   const p=PJ(), pl=J().planta;
   const info=plantaAEstado(aPlanta(pl),p); ultimaInfo=info;
-  S=Object.assign({},info.estado,{p,precios:D.precios||{}});
+  S=Object.assign({},info.estado,{p,precios:D.precios||{},estr:J().estr,solar:J().solar});
   const R=calcular(S);
   pintarPlano(R,info);
   // avisos y sugerencias
@@ -2560,6 +3307,8 @@ function calcularYMostrar(){
   if(conPil) $('#elevs').insertAdjacentHTML('afterbegin',`<div>${pilarHTML(conPil.prof,p.H)}</div>`);
   const nLen=lentejasTotal([...R.walls,...R.ints]);
   $('#elevs').insertAdjacentHTML('beforeend',`<div><p style="font-size:17px;margin:0;padding:10px 12px;border-radius:10px;background:var(--panel2)"><b>Lentejas para todos los tabiques: ${nLen.toLocaleString('es-CL')}</b> <span class="mini">(tornillo cabeza lenteja ½": 4 por cada pie derecho o pieza + ${LENTEJAS_PILAR} por cada pilar)</span></p></div>`);
+  if($('#revision-out')) $('#revision-out').innerHTML=revisionHTML(R.revision);
+  if($('#solar-out')) $('#solar-out').innerHTML=solarHTML(R.solar);
   if(R.techo) $('#techo-out').innerHTML=techoHTML(R.techo,p);
   else if((pl.recortes||[]).length) $('#techo-out').innerHTML='<p class="mini">Planta con varias esquinas: el techo no se arma solo. En «Planta → Techo» elige «Las cerchas vienen en el plano» y copia las cerchas del arquitecto.</p>';
   else { // sin techo elegido: mostrar las opciones lado a lado para decidir
@@ -2811,7 +3560,7 @@ function materiales(R,p){
   } else if(BA){ abrir('base','Base (pollos y fierros)',`${BA.nPollos} pollos de hormigón en ${BA.filas.length} filas. La base de cada pollo se calcula con la carga que le llega y lo que aguanta el suelo (${String(BA.suelo).replace('.',',')} kg/cm²). El pollo debe apoyar en suelo natural firme, nunca en relleno. ⚠️ Las alturas (y con ellas las patas y las diagonales) son estimadas: el cálculo queda exacto cuando se ponen las cotas del topógrafo.`);
     item('pollo|unidad','Pollos de hormigón',BA.nPollos,'un',BA.enL?`pollos (cuerpo ${BA.filas.map(f=>f.n).join(' + ')} · ala ${BA.filasAla.map(f=>f.n).join(' + ')})`:`pollos (${BA.filas.map(f=>f.n).join(' + ')})`,'f');
     cuts.filter(([k])=>/^Perfil cuadrado/.test(k)).forEach(([k,c])=>item(`perfil|${k}|${c.B}`,`${k} de ${fm(c.B)} m`,c.bars.length,'un',`${k.toLowerCase()} de ${fm(c.B)} m`));
-    item('cemento|25','Cemento (saco de 25 kg)',BA.sacos,'un',`sacos de cemento de 25 kg (${BA.m3.toFixed(2).replace('.',',')} m³ de hormigón)`,'v');
+    item('cemento|25','Cemento (saco de 25 kg)',BA.sacos,'un',(BA.sacoPorPollo?`sacos de cemento de 25 kg: 1 por agujero de pollo (${BA.nPollos} agujeros)`:`sacos de cemento de 25 kg (${BA.m3.toFixed(2).replace('.',',')} m³ de hormigón)`),'v');
     item('arena|m3','Arena (m³)',BA.arena,'m³','m³ de arena'); item('ripio|m3','Ripio (m³)',BA.ripio,'m³','m³ de ripio');
     item('anticorrosivo|litro','Anticorrosivo negro (litro)',BA.pintura,'L',`litros de anticorrosivo (2 manos, ${Math.round(BA.m2pint)} m² de fierro)`);
     if(BA.cruces) sec.tiles.push(`<div class="tile"><b>${BA.cruces.length}</b><span>${BA.cruces.length===1?'viga transversal':'vigas transversales'} 100×100 de ${fm(BA.L)} que ${BA.cruces.length===1?'cruza':'cruzan'} el lado corto (vanos de ${fm(BA.vanoCruz)}), ya ${BA.cruces.length===1?'sumada':'sumadas'} en los perfiles</span></div>`);
