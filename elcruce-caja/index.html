@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caja El Cruce</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono_192.png">
+<meta name="theme-color" content="#6B2FD6">
+<style>
+:root { --fuc: #FF0066; --vio: #6B2FD6; --ama: #FFD400; --bg: #f4f2f8; --tx: #1d1630; --mu: #6c6680; --li: #e3dfec; --ok: #12805c; --mal: #c0262d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: var(--bg); color: var(--tx); font-size: 16px; }
+header { display: flex; align-items: center; gap: 14px; background: var(--vio); color: #fff; padding: 8px 16px; }
+header img { width: 38px; height: 38px; border-radius: 8px; background: #fff; }
+header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; margin-left: 10px; }
+nav button { background: transparent; color: #fff; border: 0; padding: 9px 14px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+nav button[aria-pressed="true"] { background: #fff; color: var(--vio); font-weight: 700; }
+#sync { margin-left: auto; font-size: 13px; background: rgba(255,255,255,.15); padding: 6px 10px; border-radius: 20px; white-space: nowrap; }
+main { padding: 14px 16px; }
+.btn { border: 0; border-radius: 10px; padding: 11px 16px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--vio); color: #fff; }
+.btn.sec { background: #fff; color: var(--tx); border: 1px solid var(--li); }
+.btn.fuc { background: var(--fuc); }
+.btn.mal { background: var(--mal); }
+.btn:disabled { opacity: .45; cursor: default; }
+input, select { font: inherit; padding: 10px 12px; border: 1px solid var(--li); border-radius: 10px; background: #fff; color: var(--tx); width: 100%; }
+label { display: block; font-size: 13px; color: var(--mu); margin: 10px 0 4px; }
+.card { background: #fff; border: 1px solid var(--li); border-radius: 14px; padding: 14px; }
+.fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mu { color: var(--mu); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--li); font-size: 14px; vertical-align: middle; }
+th { color: var(--mu); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* vender */
+.vender { display: grid; grid-template-columns: 1fr 360px; gap: 14px; height: calc(100vh - 84px); }
+.izq { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#scan { font-size: 22px; padding: 14px 16px; border: 2px solid var(--vio); }
+#sugerencias { position: relative; }
+#sugerencias div.lista { position: absolute; z-index: 5; top: 2px; left: 0; right: 0; background: #fff; border: 1px solid var(--li); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 320px; overflow: auto; }
+#sugerencias .op { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+#sugerencias .op.sel, #sugerencias .op:hover { background: #f1ebff; }
+.carro { flex: 1; overflow: auto; }
+.carro td .cant { display: inline-flex; align-items: center; gap: 6px; }
+.carro td .cant button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--li); background: #fff; font-size: 17px; cursor: pointer; }
+.der { display: flex; flex-direction: column; gap: 10px; }
+.total { background: var(--tx); color: #fff; border-radius: 14px; padding: 16px; }
+.total b { display: block; font-size: 44px; color: var(--ama); font-variant-numeric: tabular-nums; }
+.medios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.medios .btn { padding: 18px 10px; font-size: 17px; }
+.medios .btn small { display: block; font-weight: 400; font-size: 12px; opacity: .8; }
+.vacio { text-align: center; color: var(--mu); padding: 40px 10px; }
+/* caja */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.kpi { background: #fff; border: 1px solid var(--li); border-radius: 14px; padding: 12px 14px; }
+.kpi b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.anulada td { text-decoration: line-through; color: var(--mu); }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 20px; background: #f1ebff; color: var(--vio); }
+.tag.bajo { background: #ffe5ee; color: var(--fuc); }
+dialog { border: 0; border-radius: 16px; padding: 20px; width: min(520px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(20,10,40,.45); }
+dialog h2 { margin: 0 0 6px; font-size: 20px; }
+.rapidos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.vuelto { font-size: 30px; font-weight: 700; margin-top: 10px; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(120px); background: var(--tx); color: #fff; padding: 12px 18px; border-radius: 12px; transition: transform .25s; z-index: 50; max-width: 92vw; }
+#toast.ver { transform: translateX(-50%) translateY(0); }
+.mapa { display: grid; grid-template-columns: 140px 1fr; gap: 6px 10px; align-items: center; }
+.prev { overflow: auto; max-height: 260px; margin-top: 10px; }
+@media (max-width: 900px) { .vender { grid-template-columns: 1fr; height: auto; } header h1 { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="icono_192.png" alt="">
+  <h1>Caja El Cruce</h1>
+  <nav>
+    <button data-v="vender" aria-pressed="true">Vender</button>
+    <button data-v="caja">Caja del día</button>
+    <button data-v="productos">Productos</button>
+    <button data-v="importar">Importar</button>
+    <button data-v="ajustes">Ajustes</button>
+  </nav>
+  <span id="sync" title="Ventas guardadas en este computador que todavía no se suben a la nube">…</span>
+</header>
+<main id="vista"></main>
+<dialog id="dlg"><div id="dlgCuerpo"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="lib/xlsx.full.min.js"></script>
+<script>
+'use strict';
+/* Caja El Cruce v0.1 (13-dic-2026) — caja del minimarket que funciona SIN internet.
+   Todo se guarda en este computador (IndexedDB). Cada venta lleva un id propio (no se duplica al subirla) y queda en la
+   cola «por subir» para la etapa 2 (nube + panel en el celular). La boleta se sigue emitiendo en MiPyme / la máquina. */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const pesos = n => '$' + Math.round(n || 0).toLocaleString('es-CL');
+const dosD = n => String(n).padStart(2, '0');
+const diaClave = t => { const d = new Date(t); return `${d.getFullYear()}-${dosD(d.getMonth() + 1)}-${dosD(d.getDate())}`; };
+const hora = t => { const d = new Date(t); return `${dosD(d.getHours())}:${dosD(d.getMinutes())}`; };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const MEDIOS = {efectivo: 'Efectivo', debito: 'Débito', credito: 'Crédito', transferencia: 'Transferencia'};
+function toast(t, ms = 2600) { const e = $('toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('ver'), ms); }
+
+/* ---------- base de datos ---------- */
+let DB;
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open('caja-el-cruce', 1);
+    r.onupgradeneeded = () => { const d = r.result;
+      const p = d.createObjectStore('productos', {keyPath: 'id'}); p.createIndex('codigo', 'codigo');
+      const v = d.createObjectStore('ventas', {keyPath: 'id'}); v.createIndex('dia', 'dia'); v.createIndex('subida', 'subida');
+      d.createObjectStore('movimientos', {keyPath: 'id'});
+      d.createObjectStore('meta', {keyPath: 'k'}); };
+    r.onsuccess = () => { DB = r.result; ok(); }; r.onerror = () => mal(r.error);
+  });
+}
+const st = (n, m = 'readonly') => DB.transaction(n, m).objectStore(n);
+const rq = r => new Promise((ok, mal) => { r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+const todos = n => rq(st(n).getAll());
+const poner = (n, o) => rq(st(n, 'readwrite').put(o));
+const borrar = (n, k) => rq(st(n, 'readwrite').delete(k));
+const getMeta = async (k, def) => { const r = await rq(st('meta').get(k)); return r ? r.v : def; };
+const setMeta = (k, v) => poner('meta', {k, v});
+
+/* caché de productos en memoria (un minimarket tiene pocos miles: cabe de sobra) */
+let PROD = [], PORCOD = new Map();
+async function cargarProductos() { PROD = await todos('productos'); PORCOD = new Map(PROD.filter(p => p.codigo).map(p => [p.codigo, p])); }
+async function guardarProducto(p) { p.actualizado = Date.now(); await poner('productos', p); await cargarProductos(); }
+const normal = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function buscarNombre(q, max = 8) {
+  const ws = normal(q).split(/\s+/).filter(Boolean); if (!ws.length) return [];
+  return PROD.filter(p => { const n = normal(p.nombre + ' ' + (p.codigo || '')); return ws.every(w => n.includes(w)); }).slice(0, max);
+}
+async function movimiento(pid, tipo, cant, nota = '') { await poner('movimientos', {id: uid(), t: Date.now(), pid, tipo, cant, nota}); }
+
+function actualizarSync() { sincronizar(); }   // nube.js
+async function marcarCierre(d) { const l = await getMeta('cierresPend', []); if (!l.includes(d)) { l.push(d); await setMeta('cierresPend', l); } }
+
+/* ---------- navegación ---------- */
+let VISTA = 'vender';
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.v));
+function ir(v) { VISTA = v; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); ({vender, caja, productos, importar, ajustes})[v](); }
+
+/* ================= VENDER ================= */
+let CARRO = [], selSug = 0, sugs = [];
+const totalCarro = () => CARRO.reduce((s, l) => s + l.precio * l.cant, 0);
+function vender() {
+  $('vista').innerHTML = `<div class="vender">
+    <div class="izq">
+      <input id="scan" autocomplete="off" placeholder="Escanea el código o escribe el nombre  (3*código = 3 unidades)">
+      <div id="sugerencias"></div>
+      <div class="card carro" id="carro"></div>
+    </div>
+    <div class="der">
+      <div class="total"><span>TOTAL</span><b id="tot">$0</b><span id="nitems" class="mu" style="color:#cfc8e6"></span></div>
+      <div class="medios">
+        <button class="btn fuc" data-m="efectivo">Efectivo<small>F2</small></button>
+        <button class="btn" data-m="debito">Débito<small>F3</small></button>
+        <button class="btn" data-m="credito">Crédito<small>F4</small></button>
+        <button class="btn" data-m="transferencia">Transferencia<small>F5</small></button>
+      </div>
+      <button class="btn sec" id="vaciar">Vaciar venta (Esc)</button>
+      <div class="card mu" id="ultima">Aún no hay ventas en esta sesión.</div>
+    </div></div>`;
+  document.querySelectorAll('.medios .btn').forEach(b => b.onclick = () => cobrar(b.dataset.m));
+  $('vaciar').onclick = () => { if (!CARRO.length || confirm('¿Vaciar la venta en curso?')) { CARRO = []; pintarCarro(); } };
+  const s = $('scan');
+  s.oninput = () => sugerir(s.value);
+  s.onkeydown = e => {
+    if (e.key === 'ArrowDown' && sugs.length) { selSug = Math.min(sugs.length - 1, selSug + 1); pintarSug(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && sugs.length) { selSug = Math.max(0, selSug - 1); pintarSug(); e.preventDefault(); }
+    else if (e.key === 'Enter') { e.preventDefault(); entrada(s.value); }
+  };
+  pintarCarro(); enfocar();
+}
+function enfocar() { const s = $('scan'); if (s && !$('dlg').open) s.focus(); }
+function sugerir(v) {
+  v = v.trim(); const q = v.replace(/^\d+\s*\*\s*/, '');
+  sugs = q.length >= 2 && !/^\d{6,}$/.test(q) ? buscarNombre(q) : []; selSug = 0; pintarSug();
+}
+function pintarSug() {
+  const c = $('sugerencias'); if (!c) return;
+  c.innerHTML = sugs.length ? `<div class="lista">${sugs.map((p, i) => `<div class="op${i === selSug ? ' sel' : ''}" data-i="${i}"><span>${esc(p.nombre)}</span><span class="mu">${pesos(p.precio)} · stock ${p.stock ?? 0}</span></div>`).join('')}</div>` : '';
+  c.querySelectorAll('.op').forEach(o => o.onmousedown = e => { e.preventDefault(); agregar(sugs[+o.dataset.i], cantPrefijo($('scan').value)); limpiarScan(); });
+}
+const cantPrefijo = v => { const m = String(v).trim().match(/^(\d+)\s*\*/); return m ? Math.max(1, +m[1]) : 1; };
+function limpiarScan() { $('scan').value = ''; sugs = []; pintarSug(); enfocar(); }
+function entrada(v) {
+  v = v.trim(); if (!v) return;
+  const cant = cantPrefijo(v), cod = v.replace(/^\d+\s*\*\s*/, '').trim();
+  const p = PORCOD.get(cod);
+  if (p) { agregar(p, cant); limpiarScan(); return; }
+  if (sugs.length) { agregar(sugs[selSug], cant); limpiarScan(); return; }
+  if (/^[0-9A-Za-z-]{4,}$/.test(cod)) { limpiarScan(); productoNuevoRapido(cod, cant); return; }
+  toast('No encontré ese producto');
+}
+function agregar(p, cant = 1) {
+  const l = CARRO.find(x => x.pid === p.id);
+  if (l) l.cant += cant; else CARRO.push({pid: p.id, codigo: p.codigo, nombre: p.nombre, precio: p.precio, cant});
+  if ((p.stock ?? 0) - cant < 0) toast(`Ojo: ${p.nombre} queda con stock negativo (revisa el inventario)`);
+  pintarCarro();
+}
+function pintarCarro() {
+  const c = $('carro'); if (!c) return;
+  if (!CARRO.length) c.innerHTML = '<div class="vacio">Escanea un producto para empezar.<br><span class="mu">El lector de códigos escribe aquí solo. También puedes buscar por nombre.</span></div>';
+  else c.innerHTML = `<table><tr><th>Producto</th><th class="n">Precio</th><th>Cant.</th><th class="n">Subtotal</th><th></th></tr>${CARRO.map((l, i) => `<tr>
+    <td>${esc(l.nombre)}<div class="mu">${esc(l.codigo || 'sin código')}</div></td><td class="n">${pesos(l.precio)}</td>
+    <td><span class="cant"><button data-a="-" data-i="${i}">−</button><b>${l.cant}</b><button data-a="+" data-i="${i}">+</button></span></td>
+    <td class="n"><b>${pesos(l.precio * l.cant)}</b></td><td><button class="btn sec" data-a="x" data-i="${i}" title="Quitar">✕</button></td></tr>`).join('')}</table>`;
+  c.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => { const l = CARRO[+b.dataset.i];
+    if (b.dataset.a === '+') l.cant++; else if (b.dataset.a === '-') l.cant = Math.max(1, l.cant - 1); else CARRO.splice(+b.dataset.i, 1);
+    pintarCarro(); enfocar(); });
+  $('tot').textContent = pesos(totalCarro());
+  const n = CARRO.reduce((s, l) => s + l.cant, 0); $('nitems').textContent = n ? `${n} unidad${n === 1 ? '' : 'es'}` : '';
+  document.querySelectorAll('.medios .btn').forEach(b => b.disabled = !CARRO.length);
+}
+document.addEventListener('keydown', e => {
+  if (VISTA !== 'vender' || $('dlg').open) return;
+  const k = {F2: 'efectivo', F3: 'debito', F4: 'credito', F5: 'transferencia'}[e.key];
+  if (k) { e.preventDefault(); if (CARRO.length) cobrar(k); }
+  else if (e.key === 'Escape' && CARRO.length && !$('scan').value) { if (confirm('¿Vaciar la venta en curso?')) { CARRO = []; pintarCarro(); } }
+});
+document.addEventListener('click', () => { if (VISTA === 'vender') setTimeout(enfocar, 0); });
+
+function productoNuevoRapido(cod, cant) {
+  dialogo(`<h2>Producto nuevo</h2><p class="mu">El código <b>${esc(cod)}</b> no está en el inventario. Créalo y queda agregado a la venta.</p>
+    <label>Nombre *</label><input id="nNom"><label>Precio de venta *</label><input id="nPre" inputmode="numeric">
+    <label>Stock actual (opcional)</label><input id="nSto" inputmode="numeric" value="">
+    <div class="fila" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="nNo">Cancelar</button><button class="btn" id="nSi">Guardar y agregar</button></div>`);
+  $('nNom').focus();
+  $('nNo').onclick = cerrarDlg;
+  const ok = async () => { const nombre = $('nNom').value.trim(), precio = numero($('nPre').value);
+    if (!nombre || !(precio > 0)) { toast('Falta el nombre o el precio'); return; }
+    const p = {id: uid(), codigo: cod, nombre, precio, costo: null, stock: numero($('nSto').value) || 0, minimo: 0, categoria: ''};
+    await guardarProducto(p); cerrarDlg(); agregar(p, cant); };
+  $('nSi').onclick = ok; $('nPre').onkeydown = e => { if (e.key === 'Enter') ok(); };
+}
+
+function cobrar(medio) {
+  if (!CARRO.length) return; const total = totalCarro();
+  if (medio !== 'efectivo') {
+    dialogo(`<h2>${MEDIOS[medio]}: ${pesos(total)}</h2><p class="mu">Cobra en la máquina y confirma cuando el pago salga aprobado.</p>
+      <div class="fila" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="cNo">Volver</button><button class="btn" id="cSi">Pago aprobado (Enter)</button></div>`);
+    $('cNo').onclick = cerrarDlg; $('cSi').onclick = () => cerrarVenta(medio, total, 0); $('cSi').focus(); return;
+  }
+  const rap = [...new Set([total, ...[1000, 2000, 5000, 10000, 20000].map(b => Math.ceil(total / b) * b)])].filter(x => x >= total).slice(0, 6);
+  dialogo(`<h2>Efectivo: ${pesos(total)}</h2><label>Recibido</label><input id="rec" inputmode="numeric" value="${total}">
+    <div class="rapidos">${rap.map(x => `<button class="btn sec" data-x="${x}">${pesos(x)}</button>`).join('')}</div>
+    <div class="vuelto" id="vto">Vuelto: $0</div>
+    <div class="fila" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="cNo">Volver</button><button class="btn fuc" id="cSi">Cobrar (Enter)</button></div>`);
+  const calc = () => { const r = numero($('rec').value); const v = r - total; $('vto').textContent = v >= 0 ? `Vuelto: ${pesos(v)}` : `Faltan ${pesos(-v)}`; $('vto').style.color = v >= 0 ? 'var(--ok)' : 'var(--mal)'; $('cSi').disabled = v < 0; };
+  $('rec').oninput = calc; $('rec').select(); calc();
+  document.querySelectorAll('.rapidos button').forEach(b => b.onclick = () => { $('rec').value = b.dataset.x; calc(); $('cSi').focus(); });
+  $('cNo').onclick = cerrarDlg;
+  $('cSi').onclick = () => { const r = numero($('rec').value); if (r >= total) cerrarVenta('efectivo', total, r); };
+  $('rec').onkeydown = e => { if (e.key === 'Enter') $('cSi').click(); };
+}
+async function cerrarVenta(medio, total, recibido) {
+  const n = (await getMeta('correlativo', 0)) + 1; await setMeta('correlativo', n);
+  const t = Date.now();
+  const v = {id: uid(), n, t, dia: diaClave(t), items: CARRO.map(l => ({...l})), total, medio, recibido: medio === 'efectivo' ? recibido : null,
+             vuelto: medio === 'efectivo' ? recibido - total : null, anulada: false, subida: 0};
+  await poner('ventas', v);
+  for (const l of v.items) { const p = PROD.find(x => x.id === l.pid); if (p) { p.stock = (p.stock || 0) - l.cant; p.actualizado = Date.now(); await poner('productos', p); } await movimiento(l.pid, 'venta', -l.cant, 'Venta N° ' + n); }
+  await cargarProductos(); cerrarDlg(); CARRO = []; pintarCarro(); actualizarSync();
+  const rec = await getMeta('recBoleta', true);
+  $('ultima').innerHTML = `<b>Venta N° ${n}</b> · ${pesos(total)} · ${MEDIOS[medio]}${medio === 'efectivo' ? ` · vuelto <b>${pesos(v.vuelto)}</b>` : ''}${rec ? '<br><span style="color:var(--fuc)">Recuerda emitir la boleta.</span>' : ''}`;
+  toast(`Venta N° ${n} guardada · ${pesos(total)}`);
+}
+
+/* ================= CAJA DEL DÍA ================= */
+let DIA = diaClave(Date.now());
+async function caja() {
+  const vs = (await rq(st('ventas').index('dia').getAll(DIA))).sort((a, b) => b.t - a.t);
+  const ok = vs.filter(v => !v.anulada), tot = ok.reduce((s, v) => s + v.total, 0);
+  const por = m => ok.filter(v => v.medio === m).reduce((s, v) => s + v.total, 0);
+  const fondo = await getMeta('fondo:' + DIA, 0), cierre = await getMeta('cierre:' + DIA, null);
+  const esperado = fondo + por('efectivo');
+  const top = {}; ok.forEach(v => v.items.forEach(l => { top[l.nombre] = (top[l.nombre] || 0) + l.cant; }));
+  const top5 = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('vista').innerHTML = `<div class="fila"><h2 style="margin:0">Caja del día</h2><input type="date" id="dia" value="${DIA}" style="width:auto">
+      <span class="mu">${DIA === diaClave(Date.now()) ? 'hoy' : ''}</span></div>
+    <div class="kpis">
+      <div class="kpi"><span class="mu">Total vendido</span><b>${pesos(tot)}</b><span class="mu">${ok.length} venta${ok.length === 1 ? '' : 's'}${ok.length ? ' · promedio ' + pesos(tot / ok.length) : ''}</span></div>
+      ${Object.keys(MEDIOS).map(m => `<div class="kpi"><span class="mu">${MEDIOS[m]}</span><b>${pesos(por(m))}</b><span class="mu">${(n => n + (n === 1 ? ' venta' : ' ventas'))(ok.filter(v => v.medio === m).length)}</span></div>`).join('')}
+    </div>
+    <div class="card" style="margin-bottom:10px"><div class="fila"><b style="flex:1">Efectivo en caja</b>
+      <span class="mu">Fondo inicial</span><input id="fondo" inputmode="numeric" value="${fondo || ''}" placeholder="$0" style="width:130px">
+      <span class="mu">Esperado: <b>${pesos(esperado)}</b></span>
+      <button class="btn" id="cerrar">${cierre ? 'Rehacer cierre' : 'Cerrar caja'}</button></div>
+      ${cierre ? `<p class="mu" style="margin:8px 0 0">Cierre ${hora(cierre.t)}: contado ${pesos(cierre.contado)} · esperado ${pesos(cierre.esperado)} · <b style="color:${cierre.contado - cierre.esperado === 0 ? 'var(--ok)' : 'var(--mal)'}">${(d => d === 0 ? 'cuadra exacto' : d > 0 ? 'sobran ' + pesos(d) : 'faltan ' + pesos(-d))(cierre.contado - cierre.esperado)}</b></p>` : ''}</div>
+    ${top5.length ? `<div class="card" style="margin-bottom:10px"><b>Lo más vendido</b><div class="mu">${top5.map(([n, c]) => `${esc(n)} (${c})`).join(' · ')}</div></div>` : ''}
+    <div class="card">${vs.length ? `<table><tr><th>N°</th><th>Hora</th><th>Detalle</th><th>Medio</th><th class="n">Total</th><th></th></tr>${vs.map(v => `<tr class="${v.anulada ? 'anulada' : ''}">
+      <td>${v.n}</td><td>${hora(v.t)}</td><td>${esc(v.items.map(l => (l.cant > 1 ? l.cant + '× ' : '') + l.nombre).join(', ')).slice(0, 90)}</td>
+      <td><span class="tag">${MEDIOS[v.medio]}</span></td><td class="n"><b>${pesos(v.total)}</b></td>
+      <td>${v.anulada ? '<span class="mu">anulada</span>' : `<button class="btn sec" data-an="${v.id}">Anular</button>`}</td></tr>`).join('')}</table>` : '<div class="vacio">Sin ventas este día.</div>'}</div>`;
+  $('dia').onchange = e => { DIA = e.target.value || diaClave(Date.now()); caja(); };
+  $('fondo').onchange = async e => { await setMeta('fondo:' + DIA, numero(e.target.value) || 0); await marcarCierre(DIA); actualizarSync(); caja(); };
+  $('cerrar').onclick = () => {
+    dialogo(`<h2>Cerrar caja · ${DIA}</h2><p class="mu">Cuenta el efectivo del cajón. Esperado: fondo ${pesos(fondo)} + ventas en efectivo ${pesos(por('efectivo'))} = <b>${pesos(esperado)}</b>.</p>
+      <label>Efectivo contado</label><input id="cont" inputmode="numeric">
+      <div class="fila" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" id="kNo">Cancelar</button><button class="btn" id="kSi">Guardar cierre</button></div>`);
+    $('cont').focus(); $('kNo').onclick = cerrarDlg;
+    $('kSi').onclick = async () => { const c = numero($('cont').value); if (isNaN(c)) return; await setMeta('cierre:' + DIA, {t: Date.now(), contado: c, esperado, total: tot}); await marcarCierre(DIA); actualizarSync(); cerrarDlg(); caja(); };
+  };
+  document.querySelectorAll('[data-an]').forEach(b => b.onclick = () => anular(b.dataset.an));
+}
+async function anular(id) {
+  const v = await rq(st('ventas').get(id)); if (!v || v.anulada) return;
+  if (!confirm(`¿Anular la venta N° ${v.n} por ${pesos(v.total)}? El stock de sus productos vuelve al inventario.`)) return;
+  v.anulada = true; v.anuladaT = Date.now(); v.subida = 0; await poner('ventas', v);
+  for (const l of v.items) { const p = PROD.find(x => x.id === l.pid); if (p) { p.stock = (p.stock || 0) + l.cant; p.actualizado = Date.now(); await poner('productos', p); } await movimiento(l.pid, 'anulacion', l.cant, 'Anula venta N° ' + v.n); }
+  await cargarProductos(); actualizarSync(); toast(`Venta N° ${v.n} anulada`); caja();
+}
+
+/* ================= PRODUCTOS ================= */
+let FILTRO = '', SOLOBAJO = false;
+async function productos() {
+  const lista = (FILTRO ? buscarNombre(FILTRO, 100000) : [...PROD]).filter(p => !SOLOBAJO || (p.stock ?? 0) <= (p.minimo ?? 0)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const bajos = PROD.filter(p => (p.stock ?? 0) <= (p.minimo ?? 0) && (p.minimo ?? 0) > 0).length;
+  const valor = PROD.reduce((s, p) => s + Math.max(0, p.stock || 0) * (p.costo || 0), 0);
+  $('vista').innerHTML = `<div class="fila"><h2 style="margin:0;flex:1">Productos (${PROD.length})</h2>
+      <input id="buscar" placeholder="Buscar por nombre o código" value="${esc(FILTRO)}" style="width:280px">
+      <label class="fila" style="margin:0;color:var(--tx)"><input type="checkbox" id="bajo" ${SOLOBAJO ? 'checked' : ''} style="width:auto"> Solo stock bajo (${bajos})</label>
+      <button class="btn" id="nuevo">+ Producto</button></div>
+    <p class="mu">${valor ? 'Inventario valorizado a costo: <b>' + pesos(valor) + '</b> · ' : ''}Toca un producto para editarlo o registrar una entrada de mercadería.</p>
+    <div class="card">${lista.length ? `<table><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th class="n">Precio</th><th class="n">Stock</th><th class="n">Mínimo</th></tr>
+      ${lista.slice(0, 500).map(p => `<tr data-id="${p.id}" style="cursor:pointer"><td class="mu">${esc(p.codigo || '—')}</td><td>${esc(p.nombre)}</td><td class="mu">${esc(p.categoria || '')}</td>
+      <td class="n">${pesos(p.precio)}</td><td class="n">${(p.stock ?? 0) <= (p.minimo ?? 0) && p.minimo ? `<span class="tag bajo">${p.stock ?? 0}</span>` : (p.stock ?? 0)}</td><td class="n mu">${p.minimo || ''}</td></tr>`).join('')}</table>
+      ${lista.length > 500 ? `<p class="mu">Mostrando 500 de ${lista.length}: usa el buscador.</p>` : ''}` : '<div class="vacio">No hay productos. Créalos uno por uno o usa «Importar» para traer tu inventario desde Excel.</div>'}</div>`;
+  const b = $('buscar'); b.oninput = () => { FILTRO = b.value; const pos = b.selectionStart; productos().then(() => { $('buscar').focus(); $('buscar').setSelectionRange(pos, pos); }); };
+  $('bajo').onchange = e => { SOLOBAJO = e.target.checked; productos(); };
+  $('nuevo').onclick = () => editar(null);
+  document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => editar(PROD.find(p => p.id === r.dataset.id)));
+}
+function editar(p) {
+  const nuevo = !p; p = p ? {...p} : {id: uid(), codigo: '', nombre: '', precio: 0, costo: null, stock: 0, minimo: 0, categoria: ''};
+  dialogo(`<h2>${nuevo ? 'Nuevo producto' : 'Editar producto'}</h2>
+    <label>Código de barras</label><input id="eCod" value="${esc(p.codigo)}" placeholder="Escanéalo aquí">
+    <label>Nombre *</label><input id="eNom" value="${esc(p.nombre)}">
+    <div class="fila"><div style="flex:1"><label>Precio de venta *</label><input id="ePre" inputmode="numeric" value="${p.precio || ''}"></div>
+      <div style="flex:1"><label>Costo (opcional)</label><input id="eCos" inputmode="numeric" value="${p.costo ?? ''}"></div></div>
+    <div class="fila"><div style="flex:1"><label>Stock</label><input id="eSto" inputmode="numeric" value="${p.stock ?? 0}"></div>
+      <div style="flex:1"><label>Stock mínimo (aviso)</label><input id="eMin" inputmode="numeric" value="${p.minimo || ''}"></div></div>
+    <label>Categoría</label><input id="eCat" value="${esc(p.categoria)}" list="cats"><datalist id="cats">${[...new Set(PROD.map(x => x.categoria).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    ${nuevo ? '' : `<label>Entrada de mercadería (se suma al stock)</label><div class="fila"><input id="eEnt" inputmode="numeric" placeholder="Ej.: 24" style="flex:1"><button class="btn sec" id="eEntB">Sumar</button></div>`}
+    <div class="fila" style="margin-top:16px">${nuevo ? '' : '<button class="btn mal" id="eDel">Eliminar</button>'}<span style="flex:1"></span>
+      <button class="btn sec" id="eNo">Cancelar</button><button class="btn" id="eSi">Guardar</button></div>`);
+  $('eNom').focus(); $('eNo').onclick = cerrarDlg;
+  $('eSi').onclick = async () => {
+    const cod = $('eCod').value.trim(), nom = $('eNom').value.trim(), pre = numero($('ePre').value);
+    if (!nom || !(pre >= 0)) { toast('Falta el nombre o el precio'); return; }
+    const otro = cod && PORCOD.get(cod); if (otro && otro.id !== p.id) { toast(`Ese código ya es de «${otro.nombre}»`); return; }
+    const sto = numero($('eSto').value) || 0; if (!nuevo && sto !== (p.stock ?? 0)) await movimiento(p.id, 'ajuste', sto - (p.stock ?? 0), 'Ajuste manual');
+    Object.assign(p, {codigo: cod, nombre: nom, precio: pre, costo: $('eCos').value.trim() ? numero($('eCos').value) : null, stock: sto, minimo: numero($('eMin').value) || 0, categoria: $('eCat').value.trim()});
+    await guardarProducto(p); cerrarDlg(); toast('Guardado'); actualizarSync(); productos(); };
+  if (!nuevo) {
+    $('eEntB').onclick = async () => { const n = numero($('eEnt').value); if (!(n > 0)) return; p.stock = (p.stock || 0) + n; await guardarProducto(p); await movimiento(p.id, 'entrada', n, 'Entrada de mercadería'); $('eSto').value = p.stock; $('eEnt').value = ''; toast(`+${n} → stock ${p.stock}`); };
+    $('eDel').onclick = async () => { if (!confirm(`¿Eliminar «${p.nombre}» del inventario? Las ventas antiguas lo siguen mostrando.`)) return; await borrar('productos', p.id); const bl = await getMeta('prodBorrados', []); bl.push(p.id); await setMeta('prodBorrados', bl); await cargarProductos(); actualizarSync(); cerrarDlg(); productos(); };
+  }
+}
+
+/* números chilenos: «$1.990» → 1990 · «1.990,5» → 1990.5 · «12,5» → 12.5 · «19.90» → 19.9 (2 decimales = decimal) */
+function numero(v) {
+  if (typeof v === 'number') return v;
+  let s = String(v ?? '').replace(/[$\s]/g, '').replace(/[^\d.,-]/g, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/\.\d{3}(\.|$)/.test(s)) s = s.replace(/\./g, '');
+  return parseFloat(s);
+}
+
+/* ================= IMPORTAR ================= */
+const CAMPOS = [['codigo', 'Código de barras', /c[oó]d|barra|barcode|ean|sku|upc|plu/i], ['nombre', 'Nombre *', /nombre|descrip|producto|art[ií]culo|name|item|detalle/i],
+  ['precio', 'Precio de venta *', /precio.*vent|^precio|p\.?\s*venta|price|pvp|valor/i], ['costo', 'Costo', /costo|cost|compra/i],
+  ['stock', 'Stock', /stock|cantidad|existencia|inventario|qty|in.?stock|saldo/i], ['minimo', 'Stock mínimo', /m[ií]nimo|min|low.?stock|reorden/i],
+  ['categoria', 'Categoría', /categor|familia|rubro|grupo|depart|category/i]];
+let IMP = null;
+function importar() {
+  $('vista').innerHTML = `<h2 style="margin:0 0 6px">Importar inventario</h2>
+    <p class="mu">Sube el Excel o CSV que exporta tu programa actual (o cualquier planilla). Después eliges qué columna es cada dato. Los productos se juntan por <b>código de barras</b>: si ya existe se actualiza, si no, se agrega.</p>
+    <div class="card"><input type="file" id="arch" accept=".csv,.txt,.xlsx,.xls,.ods"><div id="impCuerpo"></div></div>`;
+  $('arch').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { IMP = await leerArchivo(f); pintarMapa(); } catch (er) { console.error(er); toast('No pude leer ese archivo'); } };
+}
+async function leerArchivo(f) {
+  const buf = await f.arrayBuffer(); let filas;
+  if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
+    const wb = XLSX.read(buf, {type: 'array'}); const sh = wb.Sheets[wb.SheetNames[0]];
+    filas = XLSX.utils.sheet_to_json(sh, {header: 1, raw: true, defval: ''});
+  } else {
+    let txt; try { txt = new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch (e) { txt = new TextDecoder('windows-1252').decode(buf); }
+    txt = txt.replace(/^﻿/, '');
+    const pl = txt.split(/\r?\n/).slice(0, 5).join('\n');
+    const sep = [';', '\t', ','].map(s => [s, (pl.match(new RegExp(s === '\t' ? '\t' : '\\' + s, 'g')) || []).length]).sort((a, b) => b[1] - a[1])[0][0];
+    filas = csv(txt, sep);
+  }
+  filas = filas.filter(r => r.some(c => String(c).trim() !== ''));
+  const h = filas.findIndex(r => r.filter(c => String(c).trim()).length >= 2);
+  const cab = filas[h].map(c => String(c).trim()), datos = filas.slice(h + 1);
+  const mapa = {}; CAMPOS.forEach(([k, , re]) => { const i = cab.findIndex((c, j) => re.test(c) && !Object.values(mapa).includes(j)); mapa[k] = i; });
+  return {nombre: f.name, cab, datos, mapa, stockModo: 'reemplazar'};
+}
+function csv(t, sep) {
+  const out = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); out.push(row); row = []; cur = ''; } else cur += c; }
+  if (cur || row.length) { row.push(cur.replace(/\r$/, '')); out.push(row); }
+  return out;
+}
+const celdaCod = v => typeof v === 'number' ? v.toLocaleString('fullwide', {useGrouping: false, maximumFractionDigits: 0}) : String(v ?? '').trim().replace(/\.0+$/, '');
+function filaA(r) {
+  const m = IMP.mapa, g = k => m[k] >= 0 ? r[m[k]] : '';
+  return {codigo: celdaCod(g('codigo')), nombre: String(g('nombre') ?? '').trim(), precio: Math.round(numero(g('precio'))),
+    costo: m.costo >= 0 && String(g('costo')).trim() !== '' ? Math.round(numero(g('costo'))) : null,
+    stock: m.stock >= 0 && String(g('stock')).trim() !== '' ? numero(g('stock')) : null, minimo: m.minimo >= 0 ? numero(g('minimo')) || 0 : null,
+    categoria: m.categoria >= 0 ? String(g('categoria') ?? '').trim() : null};
+}
+function pintarMapa() {
+  const op = sel => `<option value="-1">— no usar —</option>` + IMP.cab.map((c, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(c || 'columna ' + (i + 1))}</option>`).join('');
+  const prev = IMP.datos.slice(0, 6).map(filaA);
+  const val = IMP.datos.map(filaA), buenos = val.filter(p => p.nombre && p.precio >= 0 && !isNaN(p.precio));
+  const actual = buenos.filter(p => p.codigo && PORCOD.has(p.codigo)).length;
+  $('impCuerpo').innerHTML = `<p><b>${esc(IMP.nombre)}</b> · ${IMP.datos.length} filas</p>
+    <div class="mapa">${CAMPOS.map(([k, t]) => `<span>${t}</span><select data-k="${k}">${op(IMP.mapa[k])}</select>`).join('')}
+      <span>Stock</span><select id="stModo"><option value="reemplazar">Reemplazar el stock por el del archivo</option><option value="sumar"${IMP.stockModo === 'sumar' ? ' selected' : ''}>Sumar al stock actual (entrada de mercadería)</option></select></div>
+    <div class="prev"><table><tr><th>Código</th><th>Nombre</th><th class="n">Precio</th><th class="n">Costo</th><th class="n">Stock</th><th>Categoría</th></tr>
+      ${prev.map(p => `<tr><td>${esc(p.codigo)}</td><td>${esc(p.nombre)}</td><td class="n">${isNaN(p.precio) ? '<span class="tag bajo">?</span>' : pesos(p.precio)}</td><td class="n">${p.costo == null ? '' : pesos(p.costo)}</td><td class="n">${p.stock ?? ''}</td><td>${esc(p.categoria ?? '')}</td></tr>`).join('')}</table></div>
+    <p class="mu">${buenos.length} filas válidas · ${actual} ya existen (se actualizan) · ${buenos.length - actual} nuevas · ${val.length - buenos.length} sin nombre o precio (se saltan). Revisa que tildes y ñ se vean bien en la vista previa.</p>
+    <button class="btn" id="impSi" ${buenos.length ? '' : 'disabled'}>Importar ${buenos.length} productos</button>`;
+  document.querySelectorAll('.mapa select[data-k]').forEach(s => s.onchange = () => { IMP.mapa[s.dataset.k] = +s.value; pintarMapa(); });
+  $('stModo').onchange = e => { IMP.stockModo = e.target.value; };
+  $('impSi').onclick = async () => {
+    if (!confirm(`¿Importar ${buenos.length} productos? Antes te conviene guardar un respaldo (Ajustes).`)) return;
+    let nuevos = 0, act = 0;
+    const tx = DB.transaction(['productos', 'movimientos'], 'readwrite'), P = tx.objectStore('productos'), M = tx.objectStore('movimientos');
+    for (const f of buenos) {
+      const ex = f.codigo && PORCOD.get(f.codigo);
+      if (ex) { const ant = ex.stock || 0; ex.nombre = f.nombre; ex.precio = f.precio; if (f.costo != null) ex.costo = f.costo; if (f.minimo != null) ex.minimo = f.minimo; if (f.categoria) ex.categoria = f.categoria;
+        if (f.stock != null) ex.stock = IMP.stockModo === 'sumar' ? ant + f.stock : f.stock; ex.actualizado = Date.now(); P.put(ex);
+        if (f.stock != null && ex.stock !== ant) M.put({id: uid(), t: Date.now(), pid: ex.id, tipo: 'importacion', cant: ex.stock - ant, nota: IMP.nombre}); act++; }
+      else { const p = {id: uid(), codigo: f.codigo, nombre: f.nombre, precio: f.precio, costo: f.costo, stock: f.stock || 0, minimo: f.minimo || 0, categoria: f.categoria || '', actualizado: Date.now()};
+        P.put(p); if (f.codigo) PORCOD.set(f.codigo, p); nuevos++; }
+    }
+    await new Promise((ok, mal) => { tx.oncomplete = ok; tx.onerror = () => mal(tx.error); });
+    await cargarProductos(); actualizarSync(); toast(`Importados: ${nuevos} nuevos y ${act} actualizados`, 4000); FILTRO = ''; ir('productos');
+  };
+}
+
+/* ================= AJUSTES ================= */
+async function ajustes() {
+  const rec = await getMeta('recBoleta', true);
+  const vs = await todos('ventas'), pend = vs.filter(v => !v.subida).length;
+  $('vista').innerHTML = `<h2 style="margin:0 0 10px">Ajustes</h2>
+    <div class="card" style="margin-bottom:10px"><label class="fila" style="color:var(--tx);margin:0"><input type="checkbox" id="rec" ${rec ? 'checked' : ''} style="width:auto"> Recordar «emitir la boleta» después de cada venta</label>
+      <p class="mu">La boleta electrónica se sigue emitiendo en el facturador MiPyme del SII o en la máquina de tarjetas. Esta caja lleva la cuenta de lo vendido y del inventario.</p></div>
+    <div class="card" style="margin-bottom:10px"><b>Respaldo</b><p class="mu">Todo vive en este computador. Guarda un respaldo seguido (por ejemplo al cerrar la caja) y llévalo al correo o a un pendrive.</p>
+      <div class="fila"><button class="btn" id="resp">Guardar respaldo</button><button class="btn sec" id="rest">Restaurar un respaldo</button><button class="btn sec" id="xls">Exportar ventas a Excel</button><button class="btn sec" id="xinv">Exportar inventario a Excel</button></div></div>
+    <div class="card" id="nubeCard"></div>
+    <p class="mu">Caja El Cruce v0.2 · AI and Me Lab · Punta Arenas</p>`;
+  pintarNube(pend);
+  $('rec').onchange = e => setMeta('recBoleta', e.target.checked);
+  $('resp').onclick = respaldar; $('rest').onclick = restaurar;
+  $('xls').onclick = async () => { const v = await todos('ventas'); const filas = [];
+    v.sort((a, b) => a.t - b.t).forEach(x => x.items.forEach(l => filas.push({N: x.n, Fecha: x.dia, Hora: hora(x.t), Medio: MEDIOS[x.medio], Anulada: x.anulada ? 'sí' : '', Codigo: l.codigo, Producto: l.nombre, Cantidad: l.cant, Precio: l.precio, Subtotal: l.precio * l.cant, TotalVenta: x.total})));
+    excel(filas, 'Ventas', 'ventas_el_cruce.xlsx'); };
+  $('xinv').onclick = () => excel(PROD.map(p => ({Codigo: p.codigo, Nombre: p.nombre, Categoria: p.categoria, Precio: p.precio, Costo: p.costo ?? '', Stock: p.stock, Minimo: p.minimo})), 'Inventario', 'inventario_el_cruce.xlsx');
+}
+async function pintarNube(pend) {
+  const cfg = await nubeCfg(), fb = cfg ? await cargarFB(cfg).catch(() => null) : null;
+  if (fb) await fb.auth.authStateReady();
+  const u = fb && fb.auth.currentUser;
+  $('nubeCard').innerHTML = `<b>Nube y panel en el celular</b>
+    <p class="mu">${pend} venta${pend === 1 ? '' : 's'} esperando subir. Con internet suben solas (cada venta con su identificador: aunque se reenvíe, no se cuenta dos veces). Sin internet la caja sigue vendiendo igual.</p>
+    ${cfg ? `<p>Proyecto <b>${esc(cfg.config.projectId)}</b> · tienda <b>${esc(cfg.tienda)}</b> · ${u ? 'conectada como <b>' + esc(u.email) + '</b>' : '<span style="color:var(--mal)">sesión cerrada</span>'}</p>` : ''}
+    ${u ? `<div class="fila"><button class="btn" id="nSync">Sincronizar ahora</button><button class="btn sec" id="nOut">Cerrar sesión de la nube</button></div>`
+        : `<label>Configuración de Firebase (pega el bloque firebaseConfig)</label><textarea id="nCfg" rows="5" style="width:100%;font:13px monospace;border:1px solid var(--li);border-radius:10px;padding:8px">${esc(JSON.stringify((cfg || window.NUBE_DEFAULT || {}).config || ''))}</textarea>
+      <div class="fila"><div style="flex:1"><label>Correo de la caja</label><input id="nMail" value="${esc(cfg?.email || window.NUBE_DEFAULT?.email || '')}"></div><div style="flex:1"><label>Contraseña</label><input id="nPass" type="password"></div>
+        <div style="width:140px"><label>Tienda</label><input id="nTie" value="${esc(cfg?.tienda || 'elcruce')}"></div></div>
+      <label class="fila" style="color:var(--tx)"><input type="checkbox" id="nEmu" ${cfg?.emulador ? 'checked' : ''} style="width:auto"> Modo prueba (emulador local)</label>
+      <button class="btn" id="nIn" style="margin-top:8px">Conectar</button>`}`;
+  if (u) { $('nSync').onclick = async () => { await sincronizar(); toast($('sync').textContent); ajustes(); };
+           $('nOut').onclick = async () => { await nubeSalir(); toast('Sesión de la nube cerrada'); ajustes(); }; return; }
+  $('nIn').onclick = async () => {
+    const config = leerConfigPegada($('nCfg').value); if (!config) { toast('No reconozco la configuración: debe traer apiKey y projectId'); return; }
+    const nuevo = {config, tienda: $('nTie').value.trim() || 'elcruce', email: $('nMail').value.trim(), emulador: $('nEmu').checked};
+    if (cfg && (cfg.config.projectId !== config.projectId || !!cfg.emulador !== nuevo.emulador)) FB = null;
+    try { await nubeEntrar(nuevo, $('nPass').value); await setMeta('nube', nuevo); toast('Conectada a la nube'); sincronizar(); ajustes(); }
+    catch (e) { console.error(e); toast('No pude conectar: revisa correo, contraseña y configuración'); }
+  };
+}
+function excel(filas, hoja, nombre) { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), hoja); XLSX.writeFile(wb, nombre); }
+async function respaldar() {
+  const data = {app: 'caja-el-cruce', formato: 1, creado: new Date().toISOString(), productos: await todos('productos'), ventas: await todos('ventas'), movimientos: await todos('movimientos'), meta: await todos('meta')};
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
+  const d = new Date(); a.download = `caja_el_cruce_respaldo_${diaClave(d)}_${dosD(d.getHours())}${dosD(d.getMinutes())}.json`; a.click();
+  toast('Respaldo guardado en Descargas');
+}
+function restaurar() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.json';
+  i.onchange = async () => { try { const r = JSON.parse(await i.files[0].text()); if (r.app !== 'caja-el-cruce') throw 0;
+      if (!confirm(`Este respaldo tiene ${r.productos.length} productos y ${r.ventas.length} ventas. Se AGREGA a lo que hay (lo que tenga el mismo id se reemplaza). ¿Seguir?`)) return;
+      const tx = DB.transaction(['productos', 'ventas', 'movimientos', 'meta'], 'readwrite');
+      ['productos', 'ventas', 'movimientos', 'meta'].forEach(n => (r[n] || []).forEach(o => tx.objectStore(n).put(o)));
+      await new Promise(ok => tx.oncomplete = ok); await cargarProductos(); actualizarSync(); toast('Respaldo restaurado'); ajustes();
+    } catch (e) { toast('Ese archivo no es un respaldo de Caja El Cruce'); } };
+  i.click();
+}
+
+/* ---------- diálogo ---------- */
+function dialogo(html) { $('dlgCuerpo').innerHTML = html; if (!$('dlg').open) $('dlg').showModal(); }
+function cerrarDlg() { $('dlg').close(); }
+$('dlg').addEventListener('close', () => setTimeout(enfocar, 0));
+
+/* ---------- arranque ---------- */
+(async () => {
+  await abrirDB(); await cargarProductos(); actualizarSync(); ir('vender');
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<script src="nube_config.js"></script>
+<script src="nube.js"></script>
+</body>
+</html>

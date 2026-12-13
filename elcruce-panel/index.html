@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panel El Cruce</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono_192.png">
+<meta name="theme-color" content="#6B2FD6">
+<style>
+:root { --fuc: #FF0066; --vio: #6B2FD6; --ama: #FFD400; --bg: #f4f2f8; --tx: #1d1630; --mu: #6c6680; --li: #e3dfec; --ok: #12805c; --mal: #c0262d; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: var(--bg); color: var(--tx); font-size: 16px; }
+header { background: var(--vio); color: #fff; padding: 12px 16px calc(12px); display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 3; }
+header img { width: 34px; height: 34px; border-radius: 8px; background: #fff; }
+header b { font-size: 18px; flex: 1; }
+#vivo { font-size: 12px; padding: 4px 9px; border-radius: 20px; background: rgba(255,255,255,.18); }
+main { padding: 12px 16px 90px; max-width: 640px; margin: 0 auto; }
+.card { background: #fff; border: 1px solid var(--li); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.total { background: var(--tx); color: #fff; }
+.total .g { font-size: 40px; font-weight: 800; color: var(--ama); font-variant-numeric: tabular-nums; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.kpi { background: #fff; border: 1px solid var(--li); border-radius: 14px; padding: 10px 12px; }
+.kpi b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+.mu { color: var(--mu); font-size: 13px; }
+.fila { display: flex; gap: 8px; align-items: center; }
+.dia { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dia button, .btn { border: 1px solid var(--li); background: #fff; border-radius: 10px; padding: 9px 14px; font-size: 15px; cursor: pointer; color: var(--tx); }
+.btn.p { background: var(--vio); color: #fff; border: 0; font-weight: 600; }
+.dia span { flex: 1; text-align: center; font-weight: 700; }
+.venta { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--li); }
+.venta:last-child { border-bottom: 0; }
+.venta .h { color: var(--mu); font-size: 13px; width: 44px; }
+.venta .d { flex: 1; font-size: 14px; }
+.venta .t { font-weight: 700; white-space: nowrap; }
+.venta.nueva { animation: brillo 2.5s; }
+@keyframes brillo { from { background: #fff4b8; } to { background: transparent; } }
+.venta.anul .d, .venta.anul .t { text-decoration: line-through; color: var(--mu); }
+.tag { font-size: 11px; padding: 2px 7px; border-radius: 20px; background: #f1ebff; color: var(--vio); }
+.tag.bajo { background: #ffe5ee; color: var(--fuc); }
+input, textarea { font: inherit; padding: 11px 12px; border: 1px solid var(--li); border-radius: 10px; width: 100%; background: #fff; color: var(--tx); }
+label { display: block; font-size: 13px; color: var(--mu); margin: 10px 0 4px; }
+nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #fff; border-top: 1px solid var(--li); padding-bottom: env(safe-area-inset-bottom); z-index: 3; }
+nav button { flex: 1; border: 0; background: none; padding: 14px 4px; font-size: 15px; color: var(--mu); cursor: pointer; }
+nav button[aria-pressed="true"] { color: var(--vio); font-weight: 700; box-shadow: inset 0 3px 0 var(--vio); }
+table { width: 100%; border-collapse: collapse; } td { padding: 8px 4px; border-bottom: 1px solid var(--li); font-size: 14px; } td.n { text-align: right; white-space: nowrap; }
+.aviso { background: #fff7d6; border-color: #f2d66b; }
+</style>
+</head>
+<body>
+<header><img src="icono_192.png" alt=""><b>El Cruce · Panel</b><span id="vivo">…</span></header>
+<main id="vista"><div class="card mu">Cargando…</div></main>
+<nav id="nav" hidden><button data-v="hoy" aria-pressed="true">Ventas</button><button data-v="inv">Inventario</button><button data-v="mas">Más</button></nav>
+<script src="config.js"></script>
+<script type="module">
+/* Panel El Cruce v0.1 (13-dic-2026): ve en vivo, desde el celular, lo que vende la caja (Firebase Firestore, solo lectura). */
+const V = '10.12.2', U = `https://www.gstatic.com/firebasejs/${V}/`;
+const [{initializeApp}, A, F] = await Promise.all([import(U + 'firebase-app.js'), import(U + 'firebase-auth.js'), import(U + 'firebase-firestore.js')]);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const pesos = n => '$' + Math.round(n || 0).toLocaleString('es-CL');
+const d2 = n => String(n).padStart(2, '0');
+const diaClave = t => { const d = new Date(t); return `${d.getFullYear()}-${d2(d.getMonth() + 1)}-${d2(d.getDate())}`; };
+const hora = t => { const d = new Date(t); return `${d2(d.getHours())}:${d2(d.getMinutes())}`; };
+const MEDIOS = {efectivo: 'Efectivo', debito: 'Débito', credito: 'Crédito', transferencia: 'Transferencia'};
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+let CFG = window.NUBE && window.NUBE.config ? window.NUBE : null;
+try { if (!CFG) CFG = JSON.parse(localStorage.getItem('panel-nube') || 'null'); } catch (e) {}
+if (!CFG) { pedirConfig(); } else { arrancar(); }
+
+function pedirConfig() {
+  $('vista').innerHTML = `<div class="card"><b>Conectar el panel</b><p class="mu">Pega la configuración de Firebase del minimarket (la misma que usa la caja). Queda guardada en este teléfono.</p>
+    <textarea id="cfg" rows="7" style="font:12px monospace"></textarea><label>Tienda</label><input id="tie" value="elcruce">
+    <label class="fila" style="color:var(--tx)"><input type="checkbox" id="emu" style="width:auto"> Modo prueba (emulador local)</label>
+    <button class="btn p" id="ok" style="margin-top:10px;width:100%">Guardar</button></div>`;
+  $('ok').onclick = () => { const o = {}; for (const m of $('cfg').value.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g)) o[m[1]] = m[2];
+    if (!o.apiKey || !o.projectId) { alert('Falta apiKey o projectId'); return; }
+    CFG = {config: o, tienda: $('tie').value.trim() || 'elcruce', emulador: $('emu').checked};
+    try { localStorage.setItem('panel-nube', JSON.stringify(CFG)); } catch (e) {} arrancar(); };
+}
+
+let auth, db, T, DIA = diaClave(Date.now()), VISTA = 'hoy', quitarVentas = null, quitarRes = null, VISTOS = new Set(), RES = null, PRODS = null;
+function arrancar() {
+  const app = initializeApp(CFG.config); auth = A.getAuth(app); db = F.getFirestore(app); T = ['tiendas', CFG.tienda];
+  if (CFG.emulador) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings: true}); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+  A.onAuthStateChanged(auth, u => u ? entrar() : login());
+}
+function login() {
+  $('nav').hidden = true; $('vivo').textContent = 'sin sesión';
+  $('vista').innerHTML = `<div class="card"><b>Entrar</b><label>Correo</label><input id="mail" type="email" autocomplete="username">
+    <label>Contraseña</label><input id="pass" type="password" autocomplete="current-password"><button class="btn p" id="in" style="margin-top:12px;width:100%">Entrar</button>
+    <p class="mu" id="err"></p></div>`;
+  $('in').onclick = async () => { try { await A.signInWithEmailAndPassword(auth, $('mail').value.trim(), $('pass').value); } catch (e) { $('err').textContent = 'No pude entrar: revisa el correo y la contraseña.'; } };
+}
+function entrar() {
+  $('nav').hidden = false;
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { VISTA = b.dataset.v; document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-pressed', x === b)); pintar(); });
+  if (quitarRes) quitarRes();
+  quitarRes = F.onSnapshot(F.doc(db, ...T, 'resumen', 'caja'), s => { RES = s.exists() ? s.data() : null; latido(); if (VISTA !== 'hoy') pintar(); });
+  escucharDia(); setInterval(latido, 30000);
+}
+function latido() {
+  const el = $('vivo'); if (!RES) { el.textContent = 'caja sin datos aún'; return; }
+  const min = Math.round((Date.now() - RES.latido) / 60000);
+  el.textContent = min <= 7 ? '● caja en línea' : `caja sin señal hace ${min < 120 ? min + ' min' : Math.round(min / 60) + ' h'}`;
+  el.style.background = min <= 7 ? 'rgba(18,128,92,.6)' : 'rgba(255,0,102,.55)';
+}
+let VENTAS = [], CIERRE = null, quitarCierre = null;
+function escucharDia() {
+  if (quitarVentas) quitarVentas(); if (quitarCierre) quitarCierre();
+  let primera = true;
+  quitarVentas = F.onSnapshot(F.query(F.collection(db, ...T, 'ventas'), F.where('dia', '==', DIA)), s => {
+    VENTAS = s.docs.map(d => d.data()).sort((a, b) => b.t - a.t);
+    if (primera) { VENTAS.forEach(v => VISTOS.add(v.id)); primera = false; }
+    if (VISTA === 'hoy') pintar();
+  });
+  quitarCierre = F.onSnapshot(F.doc(db, ...T, 'cierres', DIA), s => { CIERRE = s.exists() ? s.data() : null; if (VISTA === 'hoy') pintar(); });
+}
+function pintar() { ({hoy, inv, mas})[VISTA](); }
+
+function hoy() {
+  const ok = VENTAS.filter(v => !v.anulada), tot = ok.reduce((s, v) => s + v.total, 0);
+  const por = m => ok.filter(v => v.medio === m).reduce((s, v) => s + v.total, 0);
+  const tarjeta = por('debito') + por('credito');
+  const top = {}; ok.forEach(v => v.items.forEach(l => { top[l.nombre] = (top[l.nombre] || 0) + l.cant; }));
+  const top5 = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const d = new Date(DIA + 'T12:00'), esHoy = DIA === diaClave(Date.now());
+  const c = CIERRE && CIERRE.cierre, dif = c ? c.contado - c.esperado : 0;
+  $('vista').innerHTML = `<div class="dia"><button id="ant">◀</button><span>${esHoy ? 'Hoy' : DIAS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}</span><button id="sig" ${esHoy ? 'disabled' : ''}>▶</button></div>
+    <div class="card total"><div class="mu" style="color:#cfc8e6">Vendido${esHoy ? ' hoy' : ''}</div><div class="g">${pesos(tot)}</div>
+      <div class="mu" style="color:#cfc8e6">${ok.length} venta${ok.length === 1 ? '' : 's'}${ok.length ? ' · promedio ' + pesos(tot / ok.length) + ' · última ' + hora(ok[0].t) : ''}</div></div>
+    <div class="kpis"><div class="kpi"><span class="mu">Efectivo</span><b>${pesos(por('efectivo'))}</b></div><div class="kpi"><span class="mu">Tarjeta</span><b>${pesos(tarjeta)}</b><span class="mu">débito ${pesos(por('debito'))} · crédito ${pesos(por('credito'))}</span></div>
+      <div class="kpi"><span class="mu">Transferencia</span><b>${pesos(por('transferencia'))}</b></div><div class="kpi"><span class="mu">Anuladas</span><b>${VENTAS.length - ok.length}</b></div></div>
+    ${CIERRE ? `<div class="card ${c && dif !== 0 ? 'aviso' : ''}"><b>Caja</b><div class="mu">Fondo ${pesos(CIERRE.fondo)}${c ? ` · cierre ${hora(c.t)}: contado ${pesos(c.contado)}, esperado ${pesos(c.esperado)} → <b>${dif === 0 ? 'cuadra exacto' : dif > 0 ? 'sobran ' + pesos(dif) : 'faltan ' + pesos(-dif)}</b>` : ' · aún sin cierre'}</div></div>` : ''}
+    ${top5.length ? `<div class="card"><b>Lo más vendido</b><div class="mu">${top5.map(([n, q]) => `${esc(n)} (${q})`).join(' · ')}</div></div>` : ''}
+    <div class="card"><b>Ventas</b>${VENTAS.length ? VENTAS.map(v => `<div class="venta ${v.anulada ? 'anul' : ''} ${VISTOS.has(v.id) ? '' : 'nueva'}"><span class="h">${hora(v.t)}</span>
+      <span class="d">${esc(v.items.map(l => (l.cant > 1 ? l.cant + '× ' : '') + l.nombre).join(', '))}<br><span class="tag">${MEDIOS[v.medio] || v.medio}</span>${v.anulada ? ' <span class="tag bajo">anulada</span>' : ''}</span>
+      <span class="t">${pesos(v.total)}</span></div>`).join('') : '<p class="mu">Sin ventas este día.</p>'}</div>`;
+  VENTAS.forEach(v => VISTOS.add(v.id));
+  $('ant').onclick = () => mover(-1); $('sig').onclick = () => mover(1);
+}
+function mover(n) { const d = new Date(DIA + 'T12:00'); d.setDate(d.getDate() + n); DIA = diaClave(d); VENTAS = []; CIERRE = null; escucharDia(); pintar(); }
+
+let FILTRO = '';
+async function inv() {
+  const bajos = RES?.bajos || [];
+  $('vista').innerHTML = `<div class="card ${bajos.length ? 'aviso' : ''}"><b>Stock bajo (${bajos.length})</b>${bajos.length ? `<table>${bajos.map(b => `<tr><td>${esc(b.n)}</td><td class="n"><span class="tag bajo">${b.s}</span> <span class="mu">mín ${b.m}</span></td></tr>`).join('')}</table>` : '<p class="mu">Nada bajo el mínimo.</p>'}</div>
+    <div class="card"><div class="fila"><input id="q" placeholder="Buscar producto" value="${esc(FILTRO)}"><button class="btn" id="rf" title="Actualizar">↻</button></div><div id="lista" class="mu" style="margin-top:8px">${PRODS ? '' : 'Cargando inventario…'}</div></div>`;
+  $('q').oninput = e => { FILTRO = e.target.value; lista(); };
+  $('rf').onclick = () => { PRODS = null; inv(); };
+  if (!PRODS) { const s = await F.getDocs(F.collection(db, ...T, 'productos')); PRODS = s.docs.map(d => d.data()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); }
+  lista();
+}
+const normal = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function lista() {
+  const ws = normal(FILTRO).split(/\s+/).filter(Boolean);
+  const l = (PRODS || []).filter(p => ws.every(w => normal(p.nombre + ' ' + (p.codigo || '')).includes(w)));
+  $('lista').innerHTML = `<div class="mu">${l.length} de ${PRODS.length} productos</div><table>${l.slice(0, 200).map(p => `<tr><td style="color:var(--tx)">${esc(p.nombre)}<div class="mu">${pesos(p.precio)}</div></td>
+    <td class="n">${(p.minimo || 0) > 0 && (p.stock ?? 0) <= p.minimo ? `<span class="tag bajo">${p.stock ?? 0}</span>` : `<b style="color:var(--tx)">${p.stock ?? 0}</b>`}</td></tr>`).join('')}</table>`;
+}
+function mas() {
+  $('vista').innerHTML = `<div class="card"><b>Cuenta</b><p class="mu">${esc(auth.currentUser?.email)} · tienda ${esc(CFG.tienda)} · proyecto ${esc(CFG.config.projectId)}</p>
+      <p class="mu">${RES ? 'La caja avisó por última vez a las ' + hora(RES.latido) + ` (${RES.productos} productos).` : 'La caja todavía no se conecta.'}</p>
+      <button class="btn" id="out">Cerrar sesión</button></div>
+    <div class="card mu">Panel El Cruce v0.1 · solo lectura: las ventas se hacen en la caja del local.</div>`;
+  $('out').onclick = () => A.signOut(auth);
+}
+</script>
+</body>
+</html>
