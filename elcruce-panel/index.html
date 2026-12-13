@@ -67,7 +67,6 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 
 let CFG = window.NUBE && window.NUBE.config ? window.NUBE : null;
 try { if (!CFG) CFG = JSON.parse(localStorage.getItem('panel-nube') || 'null'); } catch (e) {}
-if (!CFG) { pedirConfig(); } else { arrancar(); }
 
 function pedirConfig() {
   $('vista').innerHTML = `<div class="card"><b>Conectar el panel</b><p class="mu">Pega la configuración de Firebase del minimarket (la misma que usa la caja). Queda guardada en este teléfono.</p>
@@ -166,6 +165,8 @@ function mas() {
     <div class="card mu">Panel El Cruce v0.1 · solo lectura: las ventas se hacen en la caja del local.</div>`;
   $('out').onclick = () => A.signOut(auth);
 }
+// arrancar al final: las variables de arriba ya existen
+if (!CFG) { pedirConfig(); } else { arrancar(); }
 </script>
 </body>
 </html>
