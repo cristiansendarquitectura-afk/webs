@@ -88,6 +88,8 @@ dialog h2 { margin: 0 0 6px; font-size: 20px; }
 <dialog id="dlg"><div id="dlgCuerpo"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="lib/xlsx.full.min.js"></script>
+<script src="nube_config.js"></script>
+<script src="nube.js"></script>
 <script>
 'use strict';
 /* Caja El Cruce v0.1 (13-dic-2026) — caja del minimarket que funciona SIN internet.
@@ -521,7 +523,5 @@ $('dlg').addEventListener('close', () => setTimeout(enfocar, 0));
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="nube_config.js"></script>
-<script src="nube.js"></script>
 </body>
 </html>
