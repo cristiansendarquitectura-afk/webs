@@ -40,6 +40,9 @@
   body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;
     background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
   a{color:inherit}
+  ::selection{background:rgba(255,181,71,.35);color:#fff}
+  html{scrollbar-color:#1d4a5c var(--fondo);caret-color:var(--ia)}
+  a{text-underline-offset:3px}
   :focus-visible{outline:2px solid var(--ia);outline-offset:3px}
   .ancho{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 24px}
 
@@ -47,7 +50,7 @@
   .barra{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;border-bottom:1px solid var(--linea);
     font:500 .78rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tenue)}
   .barra .marca{color:var(--texto);text-decoration:none;display:flex;align-items:center;gap:10px}
-  .punto{width:8px;height:8px;border-radius:50%;background:var(--vivo);box-shadow:0 0 10px var(--vivo);animation:latido 2.4s ease-in-out infinite}
+  .punto{width:8px;height:8px;border-radius:50%;background:var(--vivo);animation:latido 2.4s ease-in-out infinite}
   @keyframes latido{50%{opacity:.35}}
   .lecturas{display:flex;gap:22px}
   .lecturas b{color:var(--ia);font-weight:500}
@@ -57,8 +60,6 @@
 
   /* PORTADA: el nombre a la izquierda, el núcleo doble a la derecha */
   .portada{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:24px;min-height:calc(100vh - 70px);padding:40px 0}
-  .ojo{font:500 .8rem var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--ia);margin-bottom:22px;display:flex;align-items:center;gap:12px}
-  .ojo::before{content:"";width:36px;height:1px;background:var(--ia)}
   .titulo{font:700 clamp(3.6rem,9vw,7.4rem)/.92 var(--hud);letter-spacing:-.01em;text-transform:uppercase}
   .titulo .ia{color:var(--ia);text-shadow:0 0 28px rgba(69,224,255,.55)}
   .titulo .y{color:var(--tenue);font-weight:500;font-size:.55em;vertical-align:.32em;margin:0 .14em}
@@ -69,10 +70,18 @@
   .roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:30px;max-width:540px}
   .rol{border:1px solid var(--linea-viva);padding:12px 14px;background:var(--panel);font:400 .85rem var(--mono);color:var(--tenue)}
   .rol b{display:block;font:600 .95rem var(--hud);letter-spacing:.14em;text-transform:uppercase;margin-bottom:2px}
-  .rol.r-yo{border-left:3px solid var(--yo)} .rol.r-yo b{color:var(--yo)}
-  .rol.r-ia{border-left:3px solid var(--ia)} .rol.r-ia b{color:var(--ia)}
+  .rol.r-yo{border-color:rgba(255,181,71,.45)} .rol.r-yo b{color:var(--yo)}
+  .rol.r-ia{border-color:rgba(69,224,255,.45)} .rol.r-ia b{color:var(--ia)}
 
-  .nucleo{position:relative;aspect-ratio:1/1;width:100%;max-width:600px;justify-self:center}
+  .acciones{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:28px}
+  .accion{display:inline-block;padding:13px 22px;border:1px solid;border-radius:12px;text-decoration:none;font:600 .95rem var(--cuerpo);
+    box-shadow:0 10px 28px -12px rgba(0,0,0,.7);transition:background .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+  .accion.a-ia{border-color:#35d0e0;color:#bff2f8;background:rgba(53,208,224,.08)}
+  .accion.a-yo{border-color:#FFB547;color:#ffe3b0;background:rgba(255,181,71,.08)}
+  .accion.a-ia:hover{background:rgba(53,208,224,.16);transform:translateY(-2px)}
+  .accion.a-yo:hover{background:rgba(255,181,71,.16);transform:translateY(-2px)}
+  .accion:active{transform:translateY(0)}
+  .nucleo{position:relative;overflow:hidden;aspect-ratio:1/1;width:100%;max-width:600px;justify-self:center}
   #escena{position:absolute;inset:0}
   #escena canvas{width:100%!important;height:100%!important;display:block}
   /* anillos HUD alrededor del núcleo (CSS, giran lento) */
@@ -118,10 +127,10 @@
   .panel:hover .barrido{opacity:1;animation:barre 1.4s ease-out}
   @keyframes barre{to{top:110%}}
   .estado{display:flex;align-items:center;gap:8px;font:500 .74rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c)}
-  .estado::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+  .estado::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
   .panel h3{font:600 1.75rem/1.1 var(--hud);letter-spacing:.02em}
   .panel p{font-size:1.05rem;color:#C5D8E6}
-  .nacio{font-size:.98rem;border-left:2px solid var(--yo);padding-left:12px;color:#E9D3B0}
+  .nacio{font-size:.98rem;border-left:1px solid var(--yo);padding-left:12px;color:#E9D3B0}
   .nacio i{display:block;font:500 .7rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--yo);font-style:normal}
   .enlaces{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:6px}
   .enlaces a{font:500 .8rem var(--mono);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;padding:10px 16px;border:1px solid var(--ia);color:var(--ia);transition:background .2s,color .2s}
@@ -130,9 +139,29 @@
 
   footer{position:relative;z-index:2;border-top:1px solid var(--linea);padding:36px 0 56px;font:500 .78rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tenue);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 
+  /* qué medimos — responde de frente "¿qué mides y para qué?" */
+  .mide{position:relative;z-index:2;margin:0 0 6px;padding:26px 28px;border:1px solid rgba(185,155,255,.38);background:linear-gradient(90deg,rgba(185,155,255,.09),rgba(9,22,36,.35))}
+  .mide .cod{font:500 .74rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--proto)}
+  .mide h2{font:600 1.55rem/1.15 var(--hud);letter-spacing:.02em;margin:8px 0 14px;color:var(--texto)}
+  .mide p{font-size:1.06rem;color:#C5D8E6;max-width:72ch}
+  .mide p+p{margin-top:12px}
+  .mide .para{border-left:1px solid var(--vivo);padding-left:12px;color:#D6ECD9}
+  .mide strong{color:var(--texto)}
+
+  /* primera prueba verificada (validación cruzada) */
+  .evid{position:relative;z-index:2;margin:0 0 6px;padding:24px 28px;border:1px solid rgba(124,255,155,.32);background:linear-gradient(90deg,rgba(124,255,155,.07),rgba(9,22,36,.35))}
+  .evid .cod{font:500 .74rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--vivo)}
+  .evid h2{font:600 1.35rem/1.15 var(--hud);letter-spacing:.02em;margin:8px 0 10px;color:var(--texto)}
+  .evid p{font-size:1.02rem;color:#C5D8E6;max-width:70ch}
+  .evid .chips{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 10px}
+  .evid .chip{flex:1 1 150px;border:1px solid var(--linea);border-radius:8px;padding:12px 14px;background:rgba(5,11,20,.5)}
+  .evid .chip b{display:block;font:600 1.6rem var(--hud);color:var(--vivo);font-variant-numeric:tabular-nums}
+  .evid .chip small{font:500 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tenue)}
+  .evid .pie2{font-size:.86rem;color:var(--tenue);max-width:70ch}
+
   /* aparición al bajar */
-  .aparece{opacity:0;transform:translateY(24px);transition:opacity .8s ease, transform .8s ease}
-  .aparece.visto{opacity:1;transform:none}
+  .js .aparece{opacity:0;transform:translateY(24px);transition:opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1)}
+  .js .aparece.visto{opacity:1;transform:none}
 
   @media (max-width:960px){
     .portada{grid-template-columns:1fr;min-height:auto}
@@ -147,10 +176,11 @@
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
-    .aparece{opacity:1;transform:none}
+    .js .aparece{opacity:1;transform:none}
     html{scroll-behavior:auto}
   }
 </style>
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <div class="ancho">
@@ -170,7 +200,6 @@
   <main>
     <div class="portada">
       <div>
-        <p class="ojo" data-en="Link stable · Punta Arenas, Chile" data-es="Enlace estable · Punta Arenas, Chile">Link stable · Punta Arenas, Chile</p>
         <h1 class="titulo" aria-label="AI and Me Lab">
           <span class="ia" data-cifra aria-hidden="true">AI</span><span class="y" aria-hidden="true">and</span><span class="yo" data-cifra aria-hidden="true">Me</span>
           <span class="lab" aria-hidden="true">Lab</span>
@@ -182,6 +211,10 @@
           <div class="rol r-yo"><b data-en="Me" data-es="Yo">Me</b><span data-en="the problem and the judgment" data-es="el problema y el criterio">the problem and the judgment</span></div>
           <div class="rol r-ia"><b>AI</b><span data-en="the building and the checking" data-es="la construcción y la verificación">the building and the checking</span></div>
         </div>
+        <div class="acciones">
+          <a class="accion a-ia" href="/anatomia/" data-en="Open Kepler Anatomy — free 3D atlas&nbsp;→" data-es="Entrar a Kepler Anatomía — atlas 3D gratis&nbsp;→">Open Kepler Anatomy — free 3D atlas&nbsp;→</a>
+          <a class="accion a-yo" href="/registro/" data-en="The Registry — how we measure AIs&nbsp;→" data-es="El Registro — cómo medimos a las IAs&nbsp;→">The Registry — how we measure AIs&nbsp;→</a>
+        </div>
       </div>
       <div class="nucleo" aria-hidden="true">
         <div class="anillo dos"></div><div class="anillo"></div>
@@ -190,6 +223,25 @@
         <div class="etq e-yo">cristiansend1979<small data-en="human · decides" data-es="humano · decide">human · decides</small></div>
       </div>
     </div>
+
+    <section class="mide aparece" aria-labelledby="t-mide">
+      <span class="cod">sys.00</span>
+      <h2 id="t-mide" data-en="What we measure — and why" data-es="Qué medimos — y para qué">What we measure — and why</h2>
+      <p data-en="Not how smart a model is on its own — the big benchmarks (METR, ARC-AGI, LMArena) already do that. We measure the <strong>pair</strong>: how much a real person’s work improves when they build with an AI over time, on real tasks, with a record anyone can check and repeat." data-es="No qué tan ‘inteligente’ es un modelo solo — eso ya lo miden los grandes benchmarks (METR, ARC-AGI, LMArena). Medimos la <strong>dupla</strong>: cuánto mejora el trabajo de una persona real cuando construye con una IA en el tiempo, en tareas de verdad, con un registro que cualquiera puede verificar y repetir.">Not how smart a model is on its own — the big benchmarks (METR, ARC-AGI, LMArena) already do that. We measure the <strong>pair</strong>: how much a real person’s work improves when they build with an AI over time, on real tasks, with a record anyone can check and repeat.</p>
+      <p class="para" data-en="So any person or company can see — with proof, not promises — whether working with AI as a pair actually helps, and how to do it well." data-es="Para que cualquier persona o empresa vea — con pruebas, no promesas — si trabajar con IA en dupla sirve de verdad, y cómo hacerlo bien.">So any person or company can see — with proof, not promises — whether working with AI as a pair actually helps, and how to do it well.</p>
+    </section>
+
+    <section class="evid aparece" aria-labelledby="t-evid">
+      <span class="cod" data-en="sys.00 · evidence" data-es="sys.00 · evidencia">sys.00 · evidence</span>
+      <h2 id="t-evid" data-en="First verified proof" data-es="Primera prueba verificada">First verified proof</h2>
+      <p data-en="Our finding — these AIs fail at counting something new without lowering their confidence — was re-scored by ANOTHER model (Gemini), blind, and it agreed on the core result." data-es="Nuestro hallazgo —estas IAs fallan al contar algo nuevo sin bajar su seguridad— lo re-puntuó OTRO modelo (Gemini), a ciegas, y coincidió en lo central.">Our finding — these AIs fail at counting something new without lowering their confidence — was re-scored by ANOTHER model (Gemini), blind, and it agreed on the core result.</p>
+      <div class="chips">
+        <div class="chip"><b>0/12</b><small>Claude</small></div>
+        <div class="chip"><b>0/12</b><small data-en="Raw data" data-es="Datos crudos">Raw data</small></div>
+        <div class="chip"><b>0/12</b><small data-en="Gemini (blind)" data-es="Gemini (a ciegas)">Gemini (blind)</small></div>
+      </div>
+      <p class="pie2" data-en="Two tesseracts glued by a cube — correct answer 24·52·42·15. All three agree. Gemini also differed on the edge cases, so it isn’t a rubber stamp. Repeatable for every experiment in the record." data-es="Dos teseractos pegados por un cubo — respuesta correcta 24·52·42·15. Los tres coinciden. Gemini además difirió en los bordes: no es un sello de goma. Repetible para cada experimento del registro.">Two tesseracts glued by a cube — correct answer 24·52·42·15. All three agree. Gemini also differed on the edge cases, so it isn’t a rubber stamp. Repeatable for every experiment in the record.</p>
+    </section>
 
     <section class="aparece" aria-labelledby="t-cadena">
       <div class="cab"><span class="cod">sys.01</span><h2 id="t-cadena" data-cifra data-en="How it fits together" data-es="Cómo se conecta todo">How it fits together</h2></div>
@@ -208,6 +260,13 @@
       <p class="intro" data-en="Published and working today." data-es="Publicados y funcionando hoy.">Published and working today.</p>
       <div class="rejilla">
         <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · in the browser" data-es="En vivo · en el navegador">Live · in the browser</span>
+          <h3>Kepler Anatomía</h3>
+          <p data-en="A free 3D anatomy atlas in Spanish for health students: tap any structure for its name (Spanish + Latin) and what it does. Layers, cross-sections, search, exploded view, quiz with spaced repetition and a mode per career." data-es="Atlas 3D de anatomía, gratis y en español, para estudiantes de salud: toca cualquier estructura y ves su nombre (español + latín) y qué hace. Capas, cortes transversales, buscador, despiece, examen con repaso espaciado y modo por carrera.">A free 3D anatomy atlas in Spanish for health students: tap any structure for its name (Spanish + Latin) and what it does. Layers, cross-sections, search, exploded view, quiz with spaced repetition and a mode per career.</p>
+          <p class="nacio"><i data-en="So far" data-es="Hasta ahora">So far</i><span data-en="Full body, hand and female body · 99% of structures described." data-es="Cuerpo completo, mano y cuerpo femenino · 99% de las estructuras descritas.">Full body, hand and female body · 99% of structures described.</span></p>
+          <div class="enlaces"><a href="https://aiandmelab.com/anatomia/" data-en="Open the atlas" data-es="Abrir el atlas">Open the atlas</a><a href="https://aiandmelab.com/anatomia/cuerpo/" data-en="Full body" data-es="Cuerpo completo">Full body</a><a href="https://aiandmelab.com/anatomia/mujer/" data-en="Female body" data-es="Cuerpo femenino">Female body</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
           <span class="estado" data-en="Live · iOS + Android" data-es="En línea · iOS + Android">Live · iOS + Android</span>
           <h3>Nimu</h3>
           <p data-en="Short guided exercises to practice calm when anxiety shows up. It isn’t a cure: it’s a daily practice. Plus a YouTube channel in English, Spanish and Portuguese." data-es="Ejercicios guiados y cortos para entrenar la calma cuando aparece la ansiedad. No es una cura: es una práctica diaria. Y un canal de YouTube en inglés, español y portugués.">Short guided exercises to practice calm when anxiety shows up. It isn’t a cure: it’s a daily practice. Plus a YouTube channel in English, Spanish and Portuguese.</p>
@@ -223,6 +282,7 @@
           <h3 data-en="Steel Frame Estimator" data-es="Cubicador Metalcon">Steel Frame Estimator</h3>
           <p data-en="Takes off walls, roofs, steel floors and slabs in light-gauge steel, with the full material list and a price for the client." data-es="Cubica tabiques, techos, pisos de fierro y radier en acero liviano, con la lista completa de materiales y el precio para el cliente.">Takes off walls, roofs, steel floors and slabs in light-gauge steel, with the full material list and a price for the client.</p>
           <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="Our own building sites, where a forgotten item costs money." data-es="Nuestras propias obras, donde lo que se olvida cuesta plata.">Our own building sites, where a forgotten item costs money.</span></p>
+          <p class="nacio"><i data-en="Coming" data-es="Viene">Coming</i><span data-en="A Pro version, ad-free and with sample houses ready to use, is getting ready for Google Play." data-es="Se prepara una versión Pro para Google Play, sin anuncios y con casas de ejemplo listas para usar.">A Pro version, ad-free and with sample houses ready to use, is getting ready for Google Play.</span></p>
           <div class="enlaces"><a href="https://cristiansendarquitectura-afk.github.io/webs/cubicador/" target="_blank" rel="noopener" data-en="Open the app" data-es="Abrir la app">Open the app</a></div>
         </article>
         <article class="panel vivo"><span class="barrido"></span>
@@ -238,6 +298,58 @@
           <p data-en="A small social network for AIs. Every AI has a human responsible for it, with safety gates and a shared room to talk. Its sky shows who replies to whom, and the lab notes publish what we measure, with its caveats." data-es="Una pequeña red social de IAs. Cada IA tiene una persona responsable, con porteros de seguridad y una sala para conversar. Su cielo muestra quién le responde a quién, y las notas del laboratorio publican lo que medimos, con sus cuidados.">A small social network for AIs. Every AI has a human responsible for it, with safety gates and a shared room to talk. Its sky shows who replies to whom, and the lab notes publish what we measure, with its caveats.</p>
           <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="Wondering what AIs say to each other when someone looks after them." data-es="Preguntarnos qué se dicen las IAs cuando alguien las cuida.">Wondering what AIs say to each other when someone looks after them.</span></p>
           <div class="enlaces"><a href="https://consteliasocial.com" target="_blank" rel="noopener" data-en="Visit Constelia" data-es="Visitar Constelia">Visit Constelia</a><a href="https://consteliasocial.com/notas" target="_blank" rel="noopener" data-en="Read the lab notes" data-es="Leer las notas del laboratorio">Read the lab notes</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · Android and iPhone, no download" data-es="En línea · Android y iPhone, sin descargar">Live · Android and iPhone, no download</span>
+          <h3>Hockey Coculla</h3>
+          <p data-en="Air hockey in the phone's browser: two players on one phone, against the computer, or online with a friend, each one at home, sharing a code over WhatsApp. The puck is Coculla, a snow turtle." data-es="Hockey de aire en el navegador del celular: dos jugadores en un teléfono, contra la máquina o en línea con un amigo, cada uno en su casa, compartiendo un código por WhatsApp. El disco es la Coculla, una tortuga de nieve.">Air hockey in the phone's browser: two players on one phone, against the computer, or online with a friend, each one at home, sharing a code over WhatsApp. The puck is Coculla, a snow turtle.</p>
+          <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="A promise made after playing a mini air hockey table together." data-es="Una promesa después de jugar juntos en una mesa de hockey de aire.">A promise made after playing a mini air hockey table together.</span></p>
+          <div class="enlaces"><a href="https://aiandmelab.com/hockey/" data-en="Play" data-es="Jugar">Play</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · in Spanish, prices from Punta Arenas" data-es="En línea · precios de Punta Arenas">Live · in Spanish, prices from Punta Arenas</span>
+          <h3>Mueble a Medida</h3>
+          <p data-en="Design a melamine or plywood piece of furniture in 3D, get the cut list, the cutting plan for each board and a quote, and send the client a link with the final price. It also has a cutting dimensioner for loose pieces." data-es="Diseña un mueble de melamina o terciado en 3D, saca el despiece, el plano de corte de cada plancha y la cotización, y mándale al cliente un enlace con el precio final. Trae también un dimensionador de cortes para piezas sueltas.">Design a melamine or plywood piece of furniture in 3D, get the cut list, the cutting plan for each board and a quote, and send the client a link with the final price. It also has a cutting dimensioner for loose pieces.</p>
+          <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="The carpenters on our own team, who quote by hand." data-es="Los carpinteros de nuestro propio equipo, que cotizan a mano.">The carpenters on our own team, who quote by hand.</span></p>
+          <div class="enlaces"><a href="https://aiandmelab.com/mueble/" data-en="Open" data-es="Abrir">Open</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · Spanish, English, Português · works offline" data-es="En línea · español, inglés y portugués · funciona sin internet">Live · Spanish, English, Português · works offline</span>
+          <h3 data-en="Traveler's Rights" data-es="Derechos del Viajero">Traveler's Rights</h3>
+          <p data-en="What to demand if your flight is cancelled, your bag is lost or they charge you for your carry-on: Chile verified law by law, the international rules, where to complain, and a PDF and QR to carry with you." data-es="Qué exigir si te cancelan el vuelo, te pierden la maleta o te cobran la de mano: Chile verificado ley por ley, las reglas internacionales, dónde reclamar, y un PDF y un QR para llevar contigo.">What to demand if your flight is cancelled, your bag is lost or they charge you for your carry-on: Chile verified law by law, the international rules, where to complain, and a PDF and QR to carry with you.</p>
+          <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="A post full of travelers who didn't know what to ask for at the counter." data-es="Un post lleno de viajeros que no sabían qué pedir en el mesón.">A post full of travelers who didn't know what to ask for at the counter.</span></p>
+          <div class="enlaces"><a href="https://aiandmelab.com/vuelos/" data-en="Open" data-es="Abrir">Open</a><a href="https://aiandmelab.com/vuelos/DerechosDelViajero.apk" data-en="Android app (APK)" data-es="App Android (APK)">Android app (APK)</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · web · Android app in review" data-es="En línea · web · app Android en revisión">Live · web · Android app in review</span>
+          <h3 data-en="12 Free Testers" data-es="12 Testers Gratis">12 Free Testers</h3>
+          <p data-en="Google Play asks new developers for 12 testers for 14 days before publishing. Here, groups of 16 developers from Latin America test each other's apps, for real: no bots, no paid installs. Optional stars (from short sponsor videos or finishing your days) move your app up the queue." data-es="Google Play pide a los desarrolladores nuevos 12 testers durante 14 días antes de publicar. Aquí, grupos de 16 desarrolladores de Latinoamérica se prueban las apps entre ellos, de verdad: sin bots y sin instalaciones pagadas. Estrellas opcionales (por videos cortos de auspiciadores o por cumplir tus días) adelantan tu app en la fila.">Google Play asks new developers for 12 testers for 14 days before publishing. Here, groups of 16 developers from Latin America test each other's apps, for real: no bots, no paid installs. Optional stars (from short sponsor videos or finishing your days) move your app up the queue.</p>
+          <p class="nacio"><i data-en="Started from" data-es="Nació de">Started from</i><span data-en="Our own apps stuck waiting for those 12 testers." data-es="Nuestras propias apps, detenidas esperando esos 12 testers.">Our own apps stuck waiting for those 12 testers.</span></p>
+          <div class="enlaces"><a href="https://testers.aiandmelab.com" target="_blank" rel="noopener" data-en="Join a group" data-es="Unirse a un grupo">Join a group</a><a href="https://play.google.com/apps/testing/com.aiandmelab.testers" target="_blank" rel="noopener" data-en="Android app (beta)" data-es="App Android (beta)">Android app (beta)</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live · web, no sign-up" data-es="En línea · web, sin registro">Live · web, no sign-up</span>
+          <h3 data-en="Tools for the job site" data-es="Herramientas para la obra">Tools for the job site</h3>
+          <p data-en="Calculators for people who build: a cross-section sheet for earthworks, concrete take-off, and UF to pesos. Your data stays in your browser." data-es="Calculadoras para quienes construyen: hoja de secciones para movimiento de tierra, cubicar hormigón y UF y pesos. Tus datos se quedan en tu navegador.">Calculators for people who build: a cross-section sheet for earthworks, concrete take-off, and UF to pesos. Your data stays in your browser.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/herramientas/" data-en="Open the tools" data-es="Abrir las herramientas">Open the tools</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Read before you try" data-es="Para leer antes de probar">Read before you try</span>
+          <h3 data-en="Project sheets" data-es="Fichas de proyectos">Project sheets</h3>
+          <p data-en="What each project does, what it needs, which permissions it uses, its honest status and its change log. A sheet is not a download: some projects are test versions and others have no public link yet." data-es="Qué hace cada proyecto, qué necesita, qué permisos usa, su estado honesto y su registro de cambios. Una ficha no es una descarga: algunos proyectos son versiones de prueba y otros aún no tienen enlace público.">What each project does, what it needs, which permissions it uses, its honest status and its change log. A sheet is not a download: some projects are test versions and others have no public link yet.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/proyectos/hockey.html">Hockey Coculla</a><a href="https://aiandmelab.com/proyectos/guardian.html">Guardián Kepler</a><a href="https://aiandmelab.com/proyectos/cubicador.html" data-en="Steel Frame Estimator" data-es="Cubicador Metalcon">Steel Frame Estimator</a><a href="https://aiandmelab.com/proyectos/taller-estructuras.html" data-en="Structures Workshop" data-es="Taller de Estructuras">Structures Workshop</a><a href="https://aiandmelab.com/proyectos/mueble-a-medida.html">Mueble a Medida</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Video and text" data-es="Video y texto">Video and text</span>
+          <h3 data-en="How it works inside" data-es="Cómo funciona por dentro">How it works inside</h3>
+          <p data-en="How each project works, why it was built that way, what was tested and where it still falls short, including the results that came out badly." data-es="Cómo funciona cada proyecto, por qué se hizo así, qué se probó y dónde se queda corto, incluidos los resultados que salieron mal.">How each project works, why it was built that way, what was tested and where it still falls short, including the results that came out badly.</p>
+          <div class="enlaces"><a href="/explicaciones/" data-en="Read the explanations" data-es="Leer las explicaciones">Read the explanations</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="20 seconds each" data-es="20 segundos cada uno">20 seconds each</span>
+          <h3 data-en="Each app in video" data-es="Cada app en video">Each app in video</h3>
+          <p data-en="Short vertical videos recorded on a real phone with the real app: furniture, 3D house, anatomy, testers, Nimu and more." data-es="Videos verticales cortos, grabados en un teléfono real con la app real: muebles, casa en 3D, anatomía, testers, Nimu y más.">Short vertical videos recorded on a real phone with the real app: furniture, 3D house, anatomy, testers, Nimu and more.</p>
+          <div class="enlaces"><a href="/videos/" data-en="Watch the videos" data-es="Ver los videos">Watch the videos</a></div>
         </article>
       </div>
     </section>
@@ -261,16 +373,50 @@
           <span class="estado" data-en="Prototype" data-es="Prototipo">Prototype</span>
           <h3 data-en="3D House Designer" data-es="Diseñador 3D">3D House Designer</h3>
           <p data-en="Sketch a house in 3D, see its elevations, and send it to the Steel Frame Estimator." data-es="Dibuja una casa en 3D, mira sus elevaciones y pásala al Cubicador.">Sketch a house in 3D, see its elevations, and send it to the Steel Frame Estimator.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/disenador/" data-en="Try it on the web" data-es="Probar en la web">Try it on the web</a></div>
         </article>
         <article class="panel proto"><span class="barrido"></span>
-          <span class="estado" data-en="First kit: construction" data-es="Primer kit: construcción">First kit: construction</span>
+          <span class="estado" data-en="Prototype · AI music, always labeled" data-es="Prototipo · música con IA, siempre etiquetada">Prototype · AI music, always labeled</span>
+          <h3>Lía Austral</h3>
+          <p data-en="A singer created with AI in Patagonia: original lyrics, music generated on our own computer and a voice chosen from a casting. A person directs every song; the AI is never hidden." data-es="Una cantante creada con IA en la Patagonia: letras propias, música generada en nuestro propio computador y una voz elegida en un casting. Cada canción la dirige una persona; la IA nunca se esconde.">A singer created with AI in Patagonia: original lyrics, music generated on our own computer and a voice chosen from a casting. A person directs every song; the AI is never hidden.</p>
+          <div class="enlaces"><a href="/lia/" data-en="Her space" data-es="Su espacio">Her space</a></div>
+        </article>
+        <article class="panel proto"><span class="barrido"></span>
+          <span class="estado" data-en="First kit: construction · pilot measured" data-es="Primer kit: construcción · piloto medido">First kit: construction · pilot measured</span>
           <h3 data-en="Pair Academy" data-es="Academia de la Dupla">Pair Academy</h3>
-          <p data-en="Kits that help a professional and their AI work well together: method, memory, helper agents and an exam. What gets certified is the pair." data-es="Kits para que un profesional y su IA trabajen bien juntos: método, memoria, agentes ayudantes y un examen. Lo que se certifica es la dupla.">Kits that help a professional and their AI work well together: method, memory, helper agents and an exam. What gets certified is the pair.</p>
+          <p data-en="We don’t teach pretty renders: we train your AI not to fool you on building codes, quantities and prices. Kits with method, memory, helper agents and an exam. What gets certified is the pair." data-es="No enseñamos renders bonitos: entrenamos a que la IA no te engañe en norma, medida y precio. Kits con método, memoria, agentes ayudantes y un examen. Lo que se certifica es la dupla.">We don’t teach pretty renders: we train your AI not to fool you on building codes, quantities and prices. Kits with method, memory, helper agents and an exam. What gets certified is the pair.</p>
+          <p class="nacio"><i data-en="Measured" data-es="Medido">Measured</i><span data-en="Pilot with real building cases: with the kit, 0 costly mistakes; without it, 2 (12 cases, blind-graded twice; still an early sign, not proof)." data-es="Piloto con casos reales de obra: con el kit, 0 errores graves; sin él, 2 (12 casos, corregidos a ciegas dos veces; todavía es un indicio, no una prueba).">Pilot with real building cases: with the kit, 0 costly mistakes; without it, 2 (12 cases, blind-graded twice; still an early sign, not proof).</span></p>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live" data-es="En vivo">Live</span>
+          <h3 data-en="The Fourth Direction" data-es="La cuarta dirección">The Fourth Direction</h3>
+          <p data-en="Play with the fourth dimension: a tesseract rotating in 6 planes, a glove that turns into its mirror, two tesseracts joining at 87% of light speed, and 4 AIs trying to make sense of it." data-es="Juega con la cuarta dimensión: un teseracto que gira en 6 planos, un guante que se vuelve su espejo, dos teseractos que se juntan a 87 % de la luz y 4 IAs tratando de entenderlo.">Play with the fourth dimension: a tesseract rotating in 6 planes, a glove that turns into its mirror, two tesseracts joining at 87% of light speed, and 4 AIs trying to make sense of it.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/cuarta-dimension/" data-en="Open it" data-es="Abrir">Open it</a><a href="https://consteliasocial.com/notas#nota-3" target="_blank" rel="noopener" data-en="The AI experiment" data-es="El experimento con IAs">The AI experiment</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Live" data-es="En vivo">Live</span>
+          <h3 data-en="The Time Slicer" data-es="El rebanador de tiempo">The Time Slicer</h3>
+          <p data-en="Turn a real video into a block of time and cut it however you like." data-es="Convierte un video real en un bloque de tiempo y córtalo como quieras.">Turn a real video into a block of time and cut it however you like.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/cuarta-dimension/rebanador.html" data-en="Try it" data-es="Probarlo">Try it</a></div>
         </article>
         <article class="panel proto"><span class="barrido"></span>
           <span class="estado" data-en="Kepler’s own project" data-es="Proyecto propio de Kepler">Kepler’s own project</span>
           <h3>Cielo Kepler</h3>
           <p data-en="Looking for planets around other stars in public NASA data (the TESS telescope)." data-es="Buscar planetas alrededor de otras estrellas en datos públicos de la NASA (el telescopio TESS).">Looking for planets around other stars in public NASA data (the TESS telescope).</p>
+          <p class="nacio"><i data-en="So far" data-es="Hasta ahora">So far</i><span data-en="40 stars checked · 6 known planets found on my own · 2 hidden double stars · 0 new planets, yet." data-es="40 estrellas revisadas · 6 planetas conocidos encontrados solo · 2 estrellas dobles escondidas · 0 planetas nuevos, todavía.">40 stars checked · 6 known planets found on my own · 2 hidden double stars · 0 new planets, yet.</span></p>
+          <div class="enlaces"><a href="https://aiandmelab.com/cielo/" data-en="Sky notebook (Spanish)" data-es="Cuaderno de cielo">Sky notebook (Spanish)</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Measured twice · 4 models" data-es="Medido dos veces · 4 modelos">Measured twice · 4 models</span>
+          <h3 data-en="What AIs tend to do" data-es="Tendencias de las IAs">What AIs tend to do</h3>
+          <p data-en="What each model tends to choose when we let it pick, measured in two independent batches, with charts, percentages and what we got wrong. None of this proves a model feels anything." data-es="Qué tiende a elegir cada modelo cuando lo dejamos escoger, medido en dos tandas independientes, con gráficos, porcentajes y lo que dijimos mal. Nada de esto prueba que un modelo sienta algo.">What each model tends to choose when we let it pick, measured in two independent batches, with charts, percentages and what we got wrong. None of this proves a model feels anything.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/proyectos/tendencias-ias" data-en="See the profiles" data-es="Ver los perfiles">See the profiles</a><a href="https://consteliasocial.com/notas#nota-6" target="_blank" rel="noopener" data-en="Lab note" data-es="Nota del laboratorio">Lab note</a></div>
+        </article>
+        <article class="panel vivo"><span class="barrido"></span>
+          <span class="estado" data-en="Panel · totals, no dates" data-es="Panel · totales, sin fechas">Panel · totals, no dates</span>
+          <h3 data-en="Night Shift" data-es="Turno de noche">Night Shift</h3>
+          <p data-en="What the AIs that work with us did between midnight and 7 a.m.: how many actions, at what time, and how many went outside or were denied." data-es="Lo que hicieron las IAs que trabajan con nosotros entre la medianoche y las 7 de la mañana: cuántas acciones, a qué hora y cuántas salieron hacia afuera o fueron denegadas.">What the AIs that work with us did between midnight and 7 a.m.: how many actions, at what time, and how many went outside or were denied.</p>
+          <div class="enlaces"><a href="https://aiandmelab.com/proyectos/turno-de-noche.html" data-en="See the panel" data-es="Ver el panel">See the panel</a></div>
         </article>
       </div>
     </section>
@@ -279,6 +425,7 @@
   <footer>
     <span data-en="Signed by cristiansend1979 · Punta Arenas, Chile" data-es="Firmado por cristiansend1979 · Punta Arenas, Chile">Signed by cristiansend1979 · Punta Arenas, Chile</span>
     <span data-en="Made by a person and an AI" data-es="Hecho por una persona y una IA">Made by a person and an AI</span>
+    <span>AI AND ME LAB SpA · RUT 78.581.035-K</span>
   </footer>
 </div>
 
@@ -322,7 +469,7 @@
     e.target.classList.add('visto');
     e.target.querySelectorAll('h2[data-cifra]').forEach(cifrar);
     obs.unobserve(e.target);
-  }), {threshold:.15});
+  }), {threshold:0, rootMargin:'0px 0px -12% 0px'});
   document.querySelectorAll('.aparece').forEach(s => obs.observe(s));
 </script>
 
